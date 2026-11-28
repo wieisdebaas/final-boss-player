@@ -8,6 +8,7 @@ Column {
   id: root
 
   spacing: 14
+  readonly property int columnGap: 28
 
   readonly property var groups: [
     {
@@ -50,70 +51,91 @@ Column {
     color: Ink.title(Color.foreground, Color.background)
     font.pixelSize: 14
     font.bold: true
-    text: "Keyboard"
+    text: "Keyboard shortcuts"
   }
 
-  Text {
+  Row {
     width: root.width
-    wrapMode: Text.Wrap
-    color: Ink.quiet(Color.foreground, Color.background)
-    font.pixelSize: 12
-    lineHeight: 1.35
-    text: "Playback keys work anywhere in the window. Ctrl+C opens the album, artist, or library this queue came from and centers the playing song, from any page. Tab and Shift+Tab move one highlight between the sidebar and the list on the page. Up and Down move one row. In the cover grid, Left and Right move across that row. Page Up and Page Down jump one screen. Ctrl+Home and Ctrl+End jump to the first and last item. Enter opens the highlighted menu page, plays the highlighted track, or opens the highlighted album or artist. With the highlight on this page, Up, Down, Page Up, Page Down, Ctrl+Home, and Ctrl+End scroll this text. While the cursor is in Search or the folder path, the arrow keys edit the text and Ctrl+C copies. Click outside the field to leave it. Tab leaves the field for the list, and Shift+Tab leaves it for the sidebar. Enter in the search field highlights the first result and does not play it. Enter on that result plays it. Space still pauses or resumes the song that is already playing. Ctrl+L switches every page to the list, and Ctrl+T switches every page to tiles. The highlight stays where the last key put it."
-  }
+    spacing: root.columnGap
 
-  Repeater {
-    model: root.groups
-    delegate: Column {
-      id: group
-      required property var modelData
-      width: root.width
-      spacing: 8
+    Repeater {
+      model: root.groups
+      delegate: Column {
+        id: group
+        required property var modelData
+        readonly property int columnWidth: Math.floor((root.width - root.columnGap) / 2)
+        width: columnWidth
+        spacing: 8
 
-      Text {
-        color: Ink.title(Color.foreground, Color.background)
-        font.pixelSize: 13
-        font.bold: true
-        text: group.modelData.title
-      }
+        // Longest key in this list, so the action text shares one left edge.
+        readonly property int keyNatural: Math.ceil(keyMeasure.implicitWidth + 14)
+        readonly property bool inlineActions: keyNatural + 12 + 72 <= columnWidth
+        readonly property int keyColumn: inlineActions ? keyNatural : columnWidth
 
-      Repeater {
-        model: group.modelData.rows
-        delegate: Item {
-          id: line
-          required property var modelData
-          width: group.width
-          height: Math.max(24, actionText.implicitHeight)
+        Text {
+          id: keyMeasure
+          visible: false
+          font.pixelSize: 12
+          font.family: "monospace"
+          text: {
+            var rows = group.modelData.rows
+            var longest = ""
+            for (var i = 0; i < rows.length; ++i) {
+              var keys = String(rows[i].keys)
+              if (keys.length > longest.length) longest = keys
+            }
+            return longest
+          }
+        }
 
-          Rectangle {
-            id: keyChip
-            width: Math.min(240, Math.max(28, keyText.implicitWidth + 14))
-            height: 24
-            radius: 4
-            color: Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b, 0.08)
-            border.width: 1
-            border.color: Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b, 0.2)
+        Text {
+          color: Ink.title(Color.foreground, Color.background)
+          font.pixelSize: 13
+          font.bold: true
+          text: group.modelData.title
+        }
+
+        Repeater {
+          model: group.modelData.rows
+          delegate: Item {
+            id: line
+            required property var modelData
+            width: group.width
+            height: group.inlineActions
+                    ? Math.max(24, actionText.implicitHeight)
+                    : keyChip.height + 4 + actionText.implicitHeight
+
+            Rectangle {
+              id: keyChip
+              width: Math.max(28, keyText.implicitWidth + 14)
+              height: 24
+              radius: 4
+              color: Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b, 0.08)
+              border.width: 1
+              border.color: Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b, 0.2)
+
+              Text {
+                id: keyText
+                anchors.centerIn: parent
+                color: Ink.title(Color.foreground, Color.background)
+                font.pixelSize: 12
+                font.family: "monospace"
+                text: line.modelData.keys
+              }
+            }
 
             Text {
-              id: keyText
-              anchors.centerIn: parent
+              id: actionText
+              x: group.inlineActions ? group.keyColumn + 12 : 0
+              y: group.inlineActions
+                 ? Math.max(0, (parent.height - implicitHeight) / 2)
+                 : keyChip.height + 4
+              width: group.inlineActions ? Math.max(0, parent.width - x) : parent.width
+              wrapMode: Text.Wrap
               color: Ink.title(Color.foreground, Color.background)
-              font.pixelSize: 12
-              font.family: "monospace"
-              text: line.modelData.keys
+              font.pixelSize: 13
+              text: line.modelData.action
             }
-          }
-
-          Text {
-            id: actionText
-            anchors.left: parent.left
-            anchors.leftMargin: 252
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            wrapMode: Text.Wrap
-            color: Ink.title(Color.foreground, Color.background)
-            font.pixelSize: 13
-            text: line.modelData.action
           }
         }
       }

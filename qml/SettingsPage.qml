@@ -340,7 +340,7 @@ Item {
     }
 
     KeyboardHelp {
-      width: Math.min(root.formWidth, parent.width)
+      width: parent.width
     }
     }
   }
