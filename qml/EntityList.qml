@@ -104,6 +104,7 @@ Item {
     visible: !root.tiled
     clip: true
     model: root.tiled ? [] : root.items
+    keyNavigationEnabled: false
     boundsBehavior: Flickable.StopAtBounds
     ScrollBar.vertical: ScrollBar {
       policy: ScrollBar.AsNeeded
@@ -124,6 +125,7 @@ Item {
     visible: root.tiled
     clip: true
     model: root.tiled ? root.items : []
+    keyNavigationEnabled: false
     cellWidth: root.cellWidth
     cellHeight: root.cellHeight
     boundsBehavior: Flickable.StopAtBounds
@@ -242,7 +244,11 @@ Item {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: root.activated(row.modelData)
+        onClicked: {
+          root.keyboardIndex = row.index
+          if (root.service) root.service.claimKeyboard(root)
+          root.activated(row.modelData)
+        }
       }
 
       IconButton {
@@ -366,7 +372,11 @@ Item {
           anchors.fill: parent
           hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
-          onClicked: root.activated(tile.modelData)
+          onClicked: {
+            root.keyboardIndex = tile.index
+            if (root.service) root.service.claimKeyboard(root)
+            root.activated(tile.modelData)
+          }
         }
 
         IconButton {

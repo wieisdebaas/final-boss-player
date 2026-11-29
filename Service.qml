@@ -86,6 +86,14 @@ Item {
     keyboardLayoutChanged()
   }
 
+  // The row a click selected. The panel applies it once, then clears it.
+  property var claimedList: null
+  signal keyboardClaimed()
+  function claimKeyboard(list) {
+    claimedList = list
+    keyboardClaimed()
+  }
+
   function navigate(page) {
     var next = String(page || "")
     if (pages.indexOf(next) < 0) return false
