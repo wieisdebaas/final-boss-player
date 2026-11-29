@@ -1,11 +1,13 @@
 //! Fill missing genre and cover art from MusicBrainz, Cover Art Archive, and
-//! AcoustID. Audio files are never written. A lookup is remembered so the next
-//! scan does not repeat it.
+//! AcoustID. When metadata update is on, successful results are also written
+//! into the audio files (empty tags by default, or overwrite when forced).
+//! A lookup is remembered so the next scan does not repeat the network work.
 //!
 //! MusicBrainz allows one request per second. The real client waits between
 //! calls. Files that already have an artist and an album are searched by those
 //! tags. AcoustID runs only when those tags are too thin to search on.
 
+use std::fs;
 use std::path::Path;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -16,6 +18,7 @@ use serde_json::Value;
 use crate::art;
 use crate::db::{self, album_key, Db};
 use crate::fingerprint;
+use crate::meta::{self, TagWrite};
 use crate::state::AppState;
 
 /// AcoustID application key for Final Boss Player.
@@ -142,6 +145,7 @@ pub fn enrich_library(
     art_dir: &Path,
     state: &AppState,
     generation: u64,
+    force_overwrite: bool,
     mut report: impl FnMut(MetadataProgress),
 ) {
     if !state.metadata_is_current(generation) {
@@ -156,6 +160,9 @@ pub fn enrich_library(
     };
     if let Err(error) = db.refill_cached_genres() {
         tracing::warn!(%error, "could not reapply cached genres");
+    }
+    if state.metadata_is_current(generation) {
+        backfill_file_tags(&db, art_dir, force_overwrite);
     }
     let gaps = match db.albums_missing_metadata() {
         Ok(gaps) => gaps,
@@ -220,7 +227,7 @@ pub fn enrich_library(
                 fetch_art: gap.needs_art,
             },
         );
-        if let Err(error) = apply_outcome(&db, art_dir, gap, outcome) {
+        if let Err(error) = apply_outcome(&db, art_dir, gap, outcome, force_overwrite) {
             tracing::warn!(album = %gap.name, %error, "could not store metadata lookup");
         }
         if state.metadata_is_current(generation) {
@@ -240,7 +247,13 @@ pub fn enrich_library(
     }
 }
 
-fn apply_outcome(db: &Db, art_dir: &Path, gap: &db::AlbumGap, outcome: Outcome) -> Result<()> {
+fn apply_outcome(
+    db: &Db,
+    art_dir: &Path,
+    gap: &db::AlbumGap,
+    outcome: Outcome,
+    force_overwrite: bool,
+) -> Result<()> {
     let key = album_key(&gap.artist, &gap.name);
     match outcome {
         Outcome::Retry => Ok(()),
@@ -259,12 +272,85 @@ fn apply_outcome(db: &Db, art_dir: &Path, gap: &db::AlbumGap, outcome: Outcome) 
                 }
             }
             if let Some(bytes) = art.as_deref() {
+                let _ = art::store_cover_source(art_dir, gap.id, bytes);
                 art::store_cover(art_dir, gap.id, bytes)
                     .with_context(|| format!("could not cache cover for {}", gap.name))?;
                 db.mark_album_cover(gap.id)?;
             }
             db.remember_lookup(&key, true, Some(&release_mbid), genre.as_deref())?;
+            let cover = art
+                .clone()
+                .or_else(|| art::load_cover_source(art_dir, gap.id).ok().flatten());
+            write_album_tags(db, gap.id, genre.as_deref(), cover.as_deref(), force_overwrite);
             Ok(())
+        }
+    }
+}
+
+fn backfill_file_tags(db: &Db, art_dir: &Path, force_overwrite: bool) {
+    let albums = match db.albums_for_tag_backfill() {
+        Ok(albums) => albums,
+        Err(error) => {
+            tracing::warn!(%error, "could not list albums for tag write-back");
+            return;
+        }
+    };
+    for album in albums {
+        let cover = art::load_cover_source(art_dir, album.id)
+            .ok()
+            .flatten()
+            .or_else(|| {
+                let thumb = art::cache_path(art_dir, album.id);
+                fs::read(&thumb).ok()
+            });
+        write_paths(
+            &album.paths,
+            album.genre.as_deref(),
+            cover.as_deref(),
+            force_overwrite,
+        );
+    }
+}
+
+fn write_album_tags(
+    db: &Db,
+    album_id: i64,
+    genre: Option<&str>,
+    cover: Option<&[u8]>,
+    force_overwrite: bool,
+) {
+    let paths = match db.album_tracks(album_id) {
+        Ok(tracks) => tracks.into_iter().map(|track| track.path).collect::<Vec<_>>(),
+        Err(error) => {
+            tracing::warn!(album_id, %error, "could not list tracks for tag write-back");
+            return;
+        }
+    };
+    write_paths(&paths, genre, cover, force_overwrite);
+}
+
+fn write_paths(
+    paths: &[String],
+    genre: Option<&str>,
+    cover: Option<&[u8]>,
+    force_overwrite: bool,
+) {
+    if genre.is_none() && cover.is_none() {
+        return;
+    }
+    for path in paths {
+        match meta::write_tags(
+            Path::new(path),
+            &TagWrite {
+                genre,
+                cover_jpeg: cover,
+                force: force_overwrite,
+            },
+        ) {
+            Ok(_) => {}
+            Err(error) => {
+                tracing::warn!(%path, %error, "could not write tags into audio file");
+            }
         }
     }
 }
@@ -710,6 +796,149 @@ mod tests {
             },
         );
         assert_eq!(outcome, Outcome::Retry);
+    }
+
+    #[test]
+    fn apply_outcome_writes_genre_into_an_empty_file() {
+        let temp = tempfile::tempdir().unwrap();
+        let art_dir = temp.path().join("art");
+        std::fs::create_dir_all(&art_dir).unwrap();
+        let mp3 = temp.path().join("song.mp3");
+        assert!(std::process::Command::new("ffmpeg")
+            .args([
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=440:duration=0.2",
+                "-c:a",
+                "libmp3lame",
+                "-q:a",
+                "9",
+            ])
+            .arg(&mp3)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .unwrap()
+            .success());
+
+        let db = Db::open(temp.path().join("library.sqlite")).unwrap();
+        let folder_id = db.upsert_folder(temp.path().to_str().unwrap(), None).unwrap();
+        let mut input = crate::db::TrackInput {
+            folder_id,
+            path: mp3.to_string_lossy().into_owned(),
+            size: 1,
+            mtime: 1,
+            title: "Song".into(),
+            artist: Some("Ada".into()),
+            album_artist: Some("Ada".into()),
+            album: Some("Cool".into()),
+            track_no: Some(1),
+            disc_no: Some(1),
+            year: None,
+            genre: None,
+            duration_ms: 200,
+            has_art: false,
+        };
+        db.upsert_track(&input).unwrap();
+        let album_id = db.list_albums(10, 0).unwrap()[0].id;
+        let gap = db::AlbumGap {
+            id: album_id,
+            name: "Cool".into(),
+            artist: "Ada".into(),
+            needs_genre: true,
+            needs_art: false,
+            sample_path: input.path.clone(),
+            duration_ms: 200,
+        };
+        apply_outcome(
+            &db,
+            &art_dir,
+            &gap,
+            Outcome::Found {
+                release_mbid: "mbid".into(),
+                genre: Some("Jazz".into()),
+                art: None,
+            },
+            false,
+        )
+        .unwrap();
+        assert_eq!(
+            crate::meta::read(&mp3).unwrap().genre.as_deref(),
+            Some("Jazz")
+        );
+        assert!(db.has_lookup(&album_key("Ada", "Cool")).unwrap());
+
+        // A missing path must not undo the remembered lookup.
+        input.path = temp.path().join("missing.mp3").to_string_lossy().into_owned();
+        db.upsert_track(&input).unwrap();
+        apply_outcome(
+            &db,
+            &art_dir,
+            &gap,
+            Outcome::Found {
+                release_mbid: "mbid".into(),
+                genre: Some("Jazz".into()),
+                art: None,
+            },
+            false,
+        )
+        .unwrap();
+        assert!(db.has_lookup(&album_key("Ada", "Cool")).unwrap());
+    }
+
+    #[test]
+    fn backfill_writes_remembered_genre_without_network() {
+        let temp = tempfile::tempdir().unwrap();
+        let art_dir = temp.path().join("art");
+        std::fs::create_dir_all(&art_dir).unwrap();
+        let mp3 = temp.path().join("backfill.mp3");
+        assert!(std::process::Command::new("ffmpeg")
+            .args([
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=440:duration=0.2",
+                "-c:a",
+                "libmp3lame",
+                "-q:a",
+                "9",
+            ])
+            .arg(&mp3)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .unwrap()
+            .success());
+
+        let db = Db::open(temp.path().join("library.sqlite")).unwrap();
+        let folder_id = db.upsert_folder(temp.path().to_str().unwrap(), None).unwrap();
+        db.upsert_track(&crate::db::TrackInput {
+            folder_id,
+            path: mp3.to_string_lossy().into_owned(),
+            size: 1,
+            mtime: 1,
+            title: "Song".into(),
+            artist: Some("Bea".into()),
+            album_artist: Some("Bea".into()),
+            album: Some("Empty".into()),
+            track_no: Some(1),
+            disc_no: Some(1),
+            year: None,
+            genre: Some("Rock".into()),
+            duration_ms: 200,
+            has_art: false,
+        })
+        .unwrap();
+        db.remember_lookup(&album_key("Bea", "Empty"), true, Some("mbid"), Some("Rock"))
+            .unwrap();
+        backfill_file_tags(&db, &art_dir, false);
+        assert_eq!(
+            crate::meta::read(&mp3).unwrap().genre.as_deref(),
+            Some("Rock")
+        );
     }
 
     #[test]
