@@ -1,9 +1,103 @@
 use std::path::Path;
 
 use anyhow::{Context, Result};
-use lofty::file::TaggedFileExt;
-use lofty::prelude::{Accessor, AudioFile, ItemKey};
+use lofty::config::WriteOptions;
+use lofty::file::{AudioFile, TaggedFileExt};
+use lofty::picture::{MimeType, Picture, PictureType};
+use lofty::prelude::{Accessor, ItemKey};
 use lofty::probe::read_from_path;
+use lofty::tag::Tag;
+
+/// What to write into an audio file's tags.
+pub struct TagWrite<'a> {
+    pub genre: Option<&'a str>,
+    pub cover_jpeg: Option<&'a [u8]>,
+    pub force: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TagWriteOutcome {
+    Written,
+    Unchanged,
+}
+
+/// Writes genre and/or cover art into `path` using lofty.
+///
+/// Empty-only unless `force` is set. Skips saving when nothing would change.
+pub fn write_tags(path: &Path, write: &TagWrite<'_>) -> Result<TagWriteOutcome> {
+    let mut tagged = read_from_path(path)
+        .with_context(|| format!("could not read audio metadata from {}", path.display()))?;
+
+    let has_primary = tagged.primary_tag().is_some();
+    let has_any = has_primary || tagged.first_tag().is_some();
+    if !has_any {
+        let tag_type = tagged.primary_tag_type();
+        tagged.insert_tag(Tag::new(tag_type));
+    }
+
+    let mut dirty = false;
+    {
+        let tag = if has_primary || !has_any {
+            tagged
+                .primary_tag_mut()
+                .context("audio file has no writable tag")?
+        } else {
+            tagged
+                .first_tag_mut()
+                .context("audio file has no writable tag")?
+        };
+
+        if let Some(genre) = write.genre.map(str::trim).filter(|g| !g.is_empty()) {
+            let current = tag.genre().map(|value| value.into_owned());
+            let empty = current
+                .as_deref()
+                .map(|value| value.trim().is_empty())
+                .unwrap_or(true);
+            let same = current
+                .as_deref()
+                .is_some_and(|value| value.eq_ignore_ascii_case(genre));
+            if same {
+                // nothing
+            } else if empty || write.force {
+                tag.set_genre(genre.to_owned());
+                dirty = true;
+            }
+        }
+
+        if let Some(bytes) = write.cover_jpeg.filter(|bytes| !bytes.is_empty()) {
+            let has_art = !tag.pictures().is_empty();
+            let same_cover = tag
+                .pictures()
+                .first()
+                .is_some_and(|existing| existing.data() == bytes);
+            if has_art && !write.force {
+                // Keep existing embedded art.
+            } else if same_cover {
+                // Already the cover we want.
+            } else {
+                while !tag.pictures().is_empty() {
+                    tag.remove_picture(0);
+                }
+                tag.push_picture(
+                    Picture::unchecked(bytes.to_vec())
+                        .pic_type(PictureType::CoverFront)
+                        .mime_type(MimeType::Jpeg)
+                        .build(),
+                );
+                dirty = true;
+            }
+        }
+    }
+
+    if !dirty {
+        return Ok(TagWriteOutcome::Unchanged);
+    }
+
+    tagged
+        .save_to_path(path, WriteOptions::default())
+        .with_context(|| format!("could not write audio metadata to {}", path.display()))?;
+    Ok(TagWriteOutcome::Written)
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TrackMeta {
