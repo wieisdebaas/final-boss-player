@@ -70,6 +70,20 @@ fn get_artist_art_json_line_round_trips() {
 }
 
 #[test]
+fn set_force_overwrite_tags_json_line_round_trips() {
+    let line = r#"{"v":1,"id":15,"cmd":"set_force_overwrite_tags","enabled":true}"#;
+    let message = parse_client_message(line).unwrap();
+    assert_eq!(
+        message,
+        ClientMessage {
+            v: 1,
+            id: 15,
+            cmd: Command::SetForceOverwriteTags { enabled: true },
+        }
+    );
+}
+
+#[test]
 fn set_update_metadata_json_line_round_trips() {
     let line = r#"{"v":1,"id":13,"cmd":"set_update_metadata","enabled":true}"#;
 
