@@ -106,7 +106,6 @@ Item {
     input.forceActiveFocus()
     input.selectAll()
   })
-  onVisibleChanged: if (visible) Qt.callLater(function() { input.forceActiveFocus() })
   Component.onCompleted: runSearch()
 
   Timer {

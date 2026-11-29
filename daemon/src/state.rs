@@ -171,6 +171,7 @@ pub struct PlaybackUpdate {
     pub scope: String,
     pub normalize: bool,
     pub update_metadata: bool,
+    pub force_overwrite_tags: bool,
 }
 
 impl PlaybackUpdate {
@@ -195,6 +196,7 @@ impl AppState {
         snapshot.scope = update.scope;
         snapshot.normalize = update.normalize;
         snapshot.update_metadata = update.update_metadata;
+        snapshot.force_overwrite_tags = update.force_overwrite_tags;
         // Playback must not clear a scan failure, but owns its own errors.
         if update.error_code.is_some() || snapshot.error_code.as_deref() != Some("scan_failed") {
             snapshot.error_code = update.error_code;
@@ -229,6 +231,7 @@ pub fn initial_player_state() -> PlayerState {
         scope: "album".into(),
         normalize: false,
         update_metadata: false,
+        force_overwrite_tags: false,
         metadata: None,
     }
 }

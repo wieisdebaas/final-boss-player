@@ -44,6 +44,49 @@ pub fn cache_path(art_dir: &Path, album_id: i64) -> PathBuf {
     art_dir.join(format!("album-{album_id}.jpg"))
 }
 
+/// Original downloaded cover bytes (full resolution) for embedding into files.
+pub fn cover_source_path(art_dir: &Path, album_id: i64) -> PathBuf {
+    art_dir.join(format!("album-{album_id}.cover"))
+}
+
+/// Stores the unmodified cover download next to the thumbnail cache.
+pub fn store_cover_source(art_dir: &Path, album_id: i64, bytes: &[u8]) -> Result<PathBuf> {
+    fs::create_dir_all(art_dir)
+        .with_context(|| format!("could not create {}", art_dir.display()))?;
+    let destination = cover_source_path(art_dir, album_id);
+    if destination.is_file() {
+        return Ok(destination);
+    }
+    let temporary = destination.with_extension(format!(
+        "{}-{}.tmp",
+        std::process::id(),
+        TEMPORARY_ID.fetch_add(1, Ordering::Relaxed)
+    ));
+    fs::write(&temporary, bytes)
+        .with_context(|| format!("could not write {}", temporary.display()))?;
+    if let Err(error) = fs::rename(&temporary, &destination) {
+        let _ = fs::remove_file(&temporary);
+        if destination.is_file() {
+            return Ok(destination);
+        }
+        bail!(
+            "could not move cover source to {}: {error}",
+            destination.display()
+        );
+    }
+    Ok(destination)
+}
+
+/// Loads original cover bytes if a previous download stored them.
+pub fn load_cover_source(art_dir: &Path, album_id: i64) -> Result<Option<Vec<u8>>> {
+    let path = cover_source_path(art_dir, album_id);
+    if !path.is_file() {
+        return Ok(None);
+    }
+    let bytes = fs::read(&path).with_context(|| format!("could not read {}", path.display()))?;
+    Ok(Some(bytes))
+}
+
 /// Artist thumbnails are cached separately so they never collide with album ids.
 pub fn artist_cache_path(art_dir: &Path, artist_id: i64) -> PathBuf {
     art_dir.join(format!("artist-{artist_id}.jpg"))
