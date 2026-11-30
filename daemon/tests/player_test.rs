@@ -23,7 +23,7 @@ mod state;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use player::{Backend, Engine, PlayError, Queue, QueueItem, Repeat};
+use player::{Backend, Engine, PlayError, Queue, QueueItem, Removal, Repeat};
 use tempfile::tempdir;
 
 fn item(id: i64, path: &str) -> QueueItem {
@@ -117,6 +117,87 @@ fn queue_disabling_shuffle_continues_in_album_order_from_current() {
     if landed < 6 {
         assert_eq!(queue.next(false).unwrap().id, landed + 1);
     }
+}
+
+#[test]
+fn queue_remove_keeps_a_different_current_track_and_advances_past_the_current_one() {
+    let mut queue = Queue::new(1);
+    assert!(queue.set(items(3), 0));
+
+    let other = queue.remove_id(2).unwrap();
+    assert_eq!(
+        other,
+        Removal {
+            was_current: false,
+            has_next: true
+        }
+    );
+    assert_eq!(current_id(&queue), 1);
+
+    let current = queue.remove_id(1).unwrap();
+    assert_eq!(
+        current,
+        Removal {
+            was_current: true,
+            has_next: true
+        }
+    );
+    assert_eq!(current_id(&queue), 3);
+    assert_eq!(queue.source_ids(), vec![3]);
+}
+
+#[test]
+fn queue_remove_of_the_last_track_selects_the_previous_one() {
+    let mut queue = Queue::new(1);
+    assert!(queue.set(items(2), 1));
+
+    let removed = queue.remove_id(2).unwrap();
+
+    assert_eq!(
+        removed,
+        Removal {
+            was_current: true,
+            has_next: false
+        }
+    );
+    assert_eq!(current_id(&queue), 1);
+}
+
+#[test]
+fn queue_remove_of_the_only_track_leaves_the_queue_empty() {
+    let mut queue = Queue::new(1);
+    assert!(queue.set(items(1), 0));
+
+    let removed = queue.remove_id(1).unwrap();
+
+    assert!(removed.was_current);
+    assert!(!removed.has_next);
+    assert!(queue.is_empty());
+    assert!(queue.current().is_none());
+}
+
+#[test]
+fn queue_remove_of_an_unknown_id_does_nothing() {
+    let mut queue = Queue::new(1);
+    assert!(queue.set(items(1), 0));
+
+    assert!(queue.remove_id(9).is_none());
+    assert_eq!(current_id(&queue), 1);
+}
+
+#[test]
+fn queue_remove_keeps_the_current_track_while_shuffled() {
+    let mut queue = Queue::new(42);
+    assert!(queue.set(items(5), 2));
+    queue.set_shuffle(true);
+    assert_eq!(current_id(&queue), 3);
+
+    let removed = queue.remove_id(1).unwrap();
+
+    assert!(!removed.was_current);
+    assert_eq!(current_id(&queue), 3);
+    assert_eq!(queue.len(), 4);
+    assert!(!queue.source_ids().contains(&1));
 }
 
 #[test]
@@ -215,6 +296,72 @@ fn played_ids(fake: &Arc<Mutex<Fake>>) -> Vec<String> {
         .iter()
         .map(|(path, _)| path.file_stem().unwrap().to_string_lossy().into_owned())
         .collect()
+}
+
+#[test]
+fn dropping_the_playing_track_starts_the_next_one() {
+    let dir = tempdir().unwrap();
+    let (mut engine, fake) = engine();
+    engine.play_items(files(dir.path(), 3), 0).unwrap();
+
+    engine.drop_track(1).unwrap();
+
+    assert_eq!(engine.view().track.unwrap()["id"], 2);
+    assert!(engine.view().playing);
+    assert_eq!(played_ids(&fake), vec!["1", "2"]);
+}
+
+#[test]
+fn dropping_a_later_track_leaves_playback_on_the_current_one() {
+    let dir = tempdir().unwrap();
+    let (mut engine, fake) = engine();
+    engine.play_items(files(dir.path(), 3), 0).unwrap();
+
+    engine.drop_track(3).unwrap();
+
+    assert_eq!(engine.view().track.unwrap()["id"], 1);
+    assert!(engine.view().playing);
+    assert_eq!(played_ids(&fake), vec!["1"]);
+}
+
+#[test]
+fn dropping_the_only_playing_track_stops() {
+    let dir = tempdir().unwrap();
+    let (mut engine, fake) = engine();
+    engine.play_items(files(dir.path(), 1), 0).unwrap();
+
+    engine.drop_track(1).unwrap();
+
+    assert!(engine.view().track.is_none());
+    assert!(!engine.view().playing);
+    assert!(fake.lock().unwrap().stops >= 1);
+}
+
+#[test]
+fn dropping_the_paused_current_track_selects_the_next_without_playing_it() {
+    let dir = tempdir().unwrap();
+    let (mut engine, fake) = engine();
+    engine.play_items(files(dir.path(), 2), 0).unwrap();
+    engine.pause();
+
+    engine.drop_track(1).unwrap();
+
+    assert_eq!(engine.view().track.unwrap()["id"], 2);
+    assert!(!engine.view().playing);
+    assert_eq!(played_ids(&fake), vec!["1"]);
+}
+
+#[test]
+fn dropping_the_last_playing_track_stops_on_the_previous_one() {
+    let dir = tempdir().unwrap();
+    let (mut engine, fake) = engine();
+    engine.play_items(files(dir.path(), 2), 1).unwrap();
+
+    engine.drop_track(2).unwrap();
+
+    assert_eq!(engine.view().track.unwrap()["id"], 1);
+    assert!(!engine.view().playing);
+    assert_eq!(played_ids(&fake), vec!["2"]);
 }
 
 #[test]

@@ -1,5 +1,6 @@
 pub mod art;
 pub mod db;
+mod files;
 pub mod fingerprint;
 pub mod lookup;
 pub mod loudness;

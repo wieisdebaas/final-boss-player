@@ -328,6 +328,16 @@ Item {
         if (typeof callback === "function") callback(ok, result, error)
       })
   }
+  function revealTrack(trackId, callback) {
+    return request("reveal_track", { track_id: Number(trackId) }, callback)
+  }
+  function deleteTrack(trackId, callback) {
+    return request("delete_track", { track_id: Number(trackId) },
+      function(ok, result, error) {
+        if (ok) root.libraryRevision++
+        if (typeof callback === "function") callback(ok, result, error)
+      })
+  }
   function rescan(full, callback) {
     return request("rescan", { full: full === true }, callback)
   }

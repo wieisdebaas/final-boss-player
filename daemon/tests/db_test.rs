@@ -727,3 +727,21 @@ fn migrates_a_version_one_database() {
     assert_eq!(has_cover, 1);
     assert_eq!(lookups, 1);
 }
+
+#[test]
+fn delete_track_removes_the_row_and_the_empty_album() {
+    let temp = tempdir().unwrap();
+    let db = Db::open(temp.path().join("library.sqlite")).unwrap();
+    let folder_id = db.upsert_folder("/music", None).unwrap();
+    let track_id = db
+        .upsert_track(&track(folder_id, "/music/only.flac", "Only"))
+        .unwrap();
+
+    assert!(db.delete_track(track_id).unwrap());
+
+    assert!(db.track(track_id).unwrap().is_none());
+    assert!(db.search("only", 20, 0).unwrap().is_empty());
+    assert!(db.list_albums(10, 0).unwrap().is_empty());
+    assert!(db.list_artists(10, 0).unwrap().is_empty());
+    assert!(!db.delete_track(track_id).unwrap());
+}

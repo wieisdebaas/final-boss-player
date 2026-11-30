@@ -24,6 +24,7 @@ Item {
   readonly property string queryText: service ? service.searchQuery : ""
   readonly property string searchKey: queryText.trim() + "\n" + matchField + "\n" + genreFilter
   readonly property int focusRequest: service ? service.searchFocusRequest : 0
+  readonly property int libraryRevision: service ? service.libraryRevision : 0
   readonly property bool connected: service ? service.connected : false
   readonly property var keyboardLists: [resultList]
 
@@ -102,6 +103,7 @@ Item {
   onMatchFieldChanged: applyFilter()
   onGenreFilterChanged: applyFilter()
   onConnectedChanged: runSearch()
+  onLibraryRevisionChanged: runSearch()
   onFocusRequestChanged: Qt.callLater(function() {
     input.forceActiveFocus()
     input.selectAll()

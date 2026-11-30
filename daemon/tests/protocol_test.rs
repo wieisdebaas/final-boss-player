@@ -148,6 +148,38 @@ fn play_genre_json_line_round_trips() {
 }
 
 #[test]
+fn delete_track_json_line_round_trips() {
+    let line = r#"{"v":1,"id":15,"cmd":"delete_track","track_id":4}"#;
+
+    let message: ClientMessage = serde_json::from_str(line).unwrap();
+    assert_eq!(
+        message,
+        ClientMessage {
+            v: 1,
+            id: 15,
+            cmd: Command::DeleteTrack { track_id: 4 },
+        }
+    );
+    assert_eq!(serde_json::to_string(&message).unwrap(), line);
+}
+
+#[test]
+fn reveal_track_json_line_round_trips() {
+    let line = r#"{"v":1,"id":16,"cmd":"reveal_track","track_id":4}"#;
+
+    let message: ClientMessage = serde_json::from_str(line).unwrap();
+    assert_eq!(
+        message,
+        ClientMessage {
+            v: 1,
+            id: 16,
+            cmd: Command::RevealTrack { track_id: 4 },
+        }
+    );
+    assert_eq!(serde_json::to_string(&message).unwrap(), line);
+}
+
+#[test]
 fn unsupported_protocol_version_has_stable_error_code() {
     let error = parse_client_message(r#"{"v":2,"id":9,"cmd":"ping"}"#).unwrap_err();
 

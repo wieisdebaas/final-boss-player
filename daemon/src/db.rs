@@ -305,6 +305,30 @@ impl Db {
         folders
     }
 
+    pub fn track(&self, id: i64) -> Result<Option<Track>> {
+        let mut statement = self.connection.prepare(
+            "SELECT id, folder_id, path, size, mtime, title, artist, album_artist,
+                    album, track_no, disc_no, year, genre, duration_ms, has_art, added_at,
+                    album_id, artist_id
+             FROM tracks WHERE id = ?1",
+        )?;
+        let mut rows = statement.query([id])?;
+        match rows.next()? {
+            Some(row) => Ok(Some(map_track(row)?)),
+            None => Ok(None),
+        }
+    }
+
+    /// Removes one track and any album or artist that no longer has tracks.
+    /// Returns false when the id is already gone.
+    pub fn delete_track(&self, id: i64) -> Result<bool> {
+        let transaction = self.connection.unchecked_transaction()?;
+        let removed = transaction.execute("DELETE FROM tracks WHERE id = ?1", [id])? != 0;
+        Self::cleanup_orphans(&transaction)?;
+        transaction.commit()?;
+        Ok(removed)
+    }
+
     pub fn remove_folder(&self, path: &str) -> Result<bool> {
         let transaction = self.connection.unchecked_transaction()?;
         let removed = transaction.execute("DELETE FROM folders WHERE path = ?1", [path])? != 0;

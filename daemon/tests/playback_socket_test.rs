@@ -5,6 +5,9 @@ mod art;
 #[path = "../src/db.rs"]
 mod db;
 #[allow(dead_code)]
+#[path = "../src/files.rs"]
+mod files;
+#[allow(dead_code)]
 #[path = "../src/fingerprint.rs"]
 mod fingerprint;
 #[allow(dead_code)]
@@ -425,6 +428,113 @@ async fn play_scope_keeps_album_and_artist_queues_and_opens_the_library() {
     let restore = server::load_restore(&db_path, &temp.path().join(server::PLAYBACK_FILE)).unwrap();
     assert_eq!(restore.items.len(), 4);
     assert_eq!(restore.items[restore.start].meta["title"], "Bea One");
+
+    task.abort();
+}
+
+#[tokio::test]
+async fn delete_track_removes_the_file_and_refuses_anything_outside_the_library() {
+    let temp = tempdir().unwrap();
+    let library = temp.path().join("music");
+    std::fs::create_dir(&library).unwrap();
+    let first = library.join("one.flac");
+    let second = library.join("two.flac");
+    std::fs::write(&first, b"one").unwrap();
+    std::fs::write(&second, b"two").unwrap();
+    let outside_dir = tempdir().unwrap();
+    let outside = outside_dir.path().join("secret.flac");
+    std::fs::write(&outside, b"secret").unwrap();
+
+    let db_path = temp.path().join("library.sqlite");
+    let database = db::Db::open(&db_path).unwrap();
+    let folder = database
+        .upsert_folder(&library.to_string_lossy(), None)
+        .unwrap();
+    let first_id = database
+        .upsert_track(&track(folder, &first, "One", 1))
+        .unwrap();
+    let second_id = database
+        .upsert_track(&track(folder, &second, "Two", 2))
+        .unwrap();
+    let outside_id = database
+        .upsert_track(&track(folder, &outside, "Secret", 3))
+        .unwrap();
+
+    let app_state = state::AppState::new();
+    let player = Player::spawn(
+        || Box::new(FakeBackend(Arc::new(Mutex::new(Log::default())))),
+        app_state.clone(),
+        tokio::runtime::Handle::current(),
+        None,
+        None,
+    );
+    let socket_path = temp.path().join("backend.sock");
+    let listener = server::bind(&socket_path).unwrap();
+    let task = tokio::spawn(server::serve_with_player(
+        listener,
+        app_state,
+        db_path.clone(),
+        player,
+    ));
+
+    let stream = UnixStream::connect(&socket_path).await.unwrap();
+    let (reader, writer) = stream.into_split();
+    let mut client = Client {
+        lines: BufReader::new(reader).lines(),
+        writer,
+        next_id: 0,
+    };
+
+    assert_eq!(
+        client
+            .call(json!({ "cmd": "play", "track_id": first_id }))
+            .await["ok"],
+        true
+    );
+
+    let deleted = client
+        .call(json!({ "cmd": "delete_track", "track_id": first_id }))
+        .await;
+    assert_eq!(deleted["ok"], true, "{deleted}");
+    assert_eq!(deleted["result"]["deleted"], true);
+    assert!(!first.exists());
+    assert!(second.exists());
+    let state = client.state().await;
+    assert_eq!(state["track"]["id"], json!(second_id));
+    assert_eq!(state["playing"], true);
+
+    let refused = client
+        .call(json!({ "cmd": "delete_track", "track_id": outside_id }))
+        .await;
+    assert_eq!(refused["ok"], false, "{refused}");
+    assert_eq!(refused["error"]["code"], "outside_library");
+    assert!(outside.is_file());
+    assert!(db::Db::open(&db_path)
+        .unwrap()
+        .track(outside_id)
+        .unwrap()
+        .is_some());
+
+    let reveal = client
+        .call(json!({ "cmd": "reveal_track", "track_id": outside_id }))
+        .await;
+    assert_eq!(reveal["ok"], false, "{reveal}");
+    assert_eq!(reveal["error"]["code"], "outside_library");
+
+    let missing = library.join("gone.flac");
+    let missing_id = database
+        .upsert_track(&track(folder, &missing, "Gone", 4))
+        .unwrap();
+    let already_gone = client
+        .call(json!({ "cmd": "delete_track", "track_id": missing_id }))
+        .await;
+    assert_eq!(already_gone["ok"], true, "{already_gone}");
+    assert_eq!(already_gone["result"]["deleted"], false);
+    assert!(db::Db::open(&db_path)
+        .unwrap()
+        .track(missing_id)
+        .unwrap()
+        .is_none());
 
     task.abort();
 }

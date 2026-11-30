@@ -349,6 +349,8 @@ async fn dispatch(line: &str, context: &ServerContext) -> ServerMessage {
                 | "set_force_overwrite_tags"
                 | "get_genre_art"
                 | "play_genre"
+                | "delete_track"
+                | "reveal_track"
         )
     ) {
         return error_response(id, "unknown_command", "command is not supported");
@@ -412,6 +414,8 @@ async fn dispatch(line: &str, context: &ServerContext) -> ServerMessage {
         Command::SetForceOverwriteTags { enabled } => {
             playback(request.id, context, Cmd::SetForceOverwriteTags(enabled)).await
         }
+        Command::DeleteTrack { track_id } => delete_track(request.id, context, track_id).await,
+        Command::RevealTrack { track_id } => reveal_track(request.id, context, track_id).await,
     }
 }
 
@@ -665,6 +669,119 @@ where
 
 fn play_error_response(id: u64, error: PlayError) -> ServerMessage {
     error_response(id, &error.code, error.message)
+}
+
+struct ResolvedTrack {
+    stored: PathBuf,
+    located: crate::files::Located,
+}
+
+fn resolve_track(
+    db_path: &Path,
+    track_id: i64,
+) -> Result<ResolvedTrack, crate::files::LocateError> {
+    let db = crate::db::Db::open(db_path)
+        .map_err(|error| crate::files::LocateError::new("database_error", error.to_string()))?;
+    let track = db
+        .track(track_id)
+        .map_err(|error| crate::files::LocateError::new("database_error", error.to_string()))?;
+    let Some(track) = track else {
+        return Err(crate::files::LocateError::new("not_found", "no such track"));
+    };
+    let folders = db
+        .list_folders()
+        .map_err(|error| crate::files::LocateError::new("database_error", error.to_string()))?;
+    let folders: Vec<String> = folders.into_iter().map(|folder| folder.path).collect();
+    let located = crate::files::locate(&folders, &track.path)?;
+    Ok(ResolvedTrack {
+        stored: PathBuf::from(track.path),
+        located,
+    })
+}
+
+/// Unlinks the audio file, then drops the library row. The caller updates playback.
+fn delete_track_file(db_path: &Path, track_id: i64) -> Result<bool, crate::files::LocateError> {
+    let db = crate::db::Db::open(db_path)
+        .map_err(|error| crate::files::LocateError::new("database_error", error.to_string()))?;
+    let resolved = {
+        let track = db
+            .track(track_id)
+            .map_err(|error| crate::files::LocateError::new("database_error", error.to_string()))?;
+        let Some(track) = track else {
+            return Err(crate::files::LocateError::new("not_found", "no such track"));
+        };
+        let folders = db
+            .list_folders()
+            .map_err(|error| crate::files::LocateError::new("database_error", error.to_string()))?;
+        let folders: Vec<String> = folders.into_iter().map(|folder| folder.path).collect();
+        ResolvedTrack {
+            located: crate::files::locate(&folders, &track.path)?,
+            stored: PathBuf::from(track.path),
+        }
+    };
+    let deleted = match &resolved.located {
+        crate::files::Located::Present(path) => {
+            crate::files::delete_library_file(&resolved.stored, path).map_err(|error| {
+                crate::files::LocateError::new("delete_failed", error.to_string())
+            })?;
+            true
+        }
+        crate::files::Located::Missing(_) => false,
+    };
+    db.delete_track(track_id)
+        .map_err(|error| crate::files::LocateError::new("database_error", error.to_string()))?;
+    Ok(deleted)
+}
+
+async fn delete_track(id: u64, context: &ServerContext, track_id: i64) -> ServerMessage {
+    let Some(db_path) = context.db_path.clone() else {
+        return error_response(id, "unavailable", "library database is not configured");
+    };
+    let deleted =
+        match tokio::task::spawn_blocking(move || delete_track_file(&db_path, track_id)).await {
+            Ok(Ok(deleted)) => deleted,
+            Ok(Err(error)) => return error_response(id, error.code, error.message),
+            Err(error) => return error_response(id, "internal_error", error.to_string()),
+        };
+    if let Some(player) = &context.player {
+        if let Err(error) = player.send_timed(Cmd::DropTrack { track_id }).await {
+            tracing::warn!(
+                %error,
+                track_id,
+                "removed the file but could not update playback"
+            );
+        }
+    }
+    ok_response(id, Some(json!({ "deleted": deleted })))
+}
+
+async fn reveal_track(id: u64, context: &ServerContext, track_id: i64) -> ServerMessage {
+    let Some(db_path) = context.db_path.clone() else {
+        return error_response(id, "unavailable", "library database is not configured");
+    };
+    let resolved =
+        match tokio::task::spawn_blocking(move || resolve_track(&db_path, track_id)).await {
+            Ok(Ok(resolved)) => resolved,
+            Ok(Err(error)) => return error_response(id, error.code, error.message),
+            Err(error) => return error_response(id, "internal_error", error.to_string()),
+        };
+    let (path, file) = match resolved.located {
+        crate::files::Located::Present(path) => (path, true),
+        crate::files::Located::Missing(path) => {
+            let Some(parent) = path
+                .parent()
+                .filter(|parent| parent.is_dir())
+                .map(Path::to_path_buf)
+            else {
+                return error_response(id, "not_found", "the file and its folder are already gone");
+            };
+            (parent, false)
+        }
+    };
+    match crate::files::reveal(&path, file).await {
+        Ok(()) => ok_response(id, None),
+        Err(error) => error_response(id, "reveal_failed", error),
+    }
 }
 
 async fn add_folder(id: u64, context: &ServerContext, path: String) -> ServerMessage {
