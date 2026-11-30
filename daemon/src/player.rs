@@ -97,6 +97,13 @@ impl Repeat {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Removal {
+    pub was_current: bool,
+    /// Another track follows the removed one in play order.
+    pub has_next: bool,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct QueueItem {
     pub id: i64,
@@ -151,6 +158,35 @@ impl Queue {
             self.pos = start;
         }
         true
+    }
+
+    /// Drops one id from the queue. The current track stays put when a
+    /// different id is removed. Removing the current track selects the next
+    /// one, or the previous one when it was last.
+    pub fn remove_id(&mut self, id: i64) -> Option<Removal> {
+        let item_index = self.items.iter().position(|item| item.id == id)?;
+        let order_pos = self.order.iter().position(|&index| index == item_index)?;
+        let was_current = order_pos == self.pos;
+        let has_next = order_pos + 1 < self.order.len();
+        self.items.remove(item_index);
+        self.order = self
+            .order
+            .iter()
+            .copied()
+            .filter(|index| *index != item_index)
+            .map(|index| if index > item_index { index - 1 } else { index })
+            .collect();
+        if self.order.is_empty() {
+            self.pos = 0;
+        } else if order_pos < self.pos {
+            self.pos -= 1;
+        } else if order_pos == self.pos && self.pos >= self.order.len() {
+            self.pos = self.order.len() - 1;
+        }
+        Some(Removal {
+            was_current,
+            has_next,
+        })
     }
 
     /// Original insert order, not the shuffled play order.
@@ -548,6 +584,27 @@ impl Engine {
         self.start_current(0, Direction::Forward, true)
     }
 
+    /// Drops `id` from the queue. Playback of a different track is left alone.
+    /// The playing track moves on to the next one. A paused current track, or
+    /// the last track in the queue, stays paused on whatever remains.
+    pub fn drop_track(&mut self, id: i64) -> Result<(), PlayError> {
+        let was_playing = self.playing;
+        let Some(removed) = self.queue.remove_id(id) else {
+            return Ok(());
+        };
+        if !removed.was_current {
+            return Ok(());
+        }
+        if removed.has_next && was_playing && !self.queue.is_empty() {
+            return self.start_current(0, Direction::Forward, true);
+        }
+        self.backend.stop();
+        self.loaded = false;
+        self.playing = false;
+        self.resume_ms = 0;
+        Ok(())
+    }
+
     pub fn skip_previous(&mut self) -> Result<(), PlayError> {
         if self.queue.current().is_none() {
             return Err(PlayError::new("not_found", "nothing to play"));
@@ -814,6 +871,9 @@ pub enum Cmd {
     SetRepeat(String),
     SetNormalize(bool),
     SetUpdateMetadata(bool),
+    DropTrack {
+        track_id: i64,
+    },
 }
 
 pub struct Restore {
@@ -963,6 +1023,7 @@ fn apply(engine: &mut Engine, cmd: Cmd) -> Result<(), PlayError> {
             engine.set_update_metadata(enabled);
             Ok(())
         }
+        Cmd::DropTrack { track_id } => engine.drop_track(track_id),
     }
 }
 

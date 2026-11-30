@@ -5,6 +5,9 @@ mod art;
 #[path = "../src/db.rs"]
 mod db;
 #[allow(dead_code)]
+#[path = "../src/files.rs"]
+mod files;
+#[allow(dead_code)]
 #[path = "../src/fingerprint.rs"]
 mod fingerprint;
 #[allow(dead_code)]

@@ -90,6 +90,14 @@ pub enum Command {
     PlayGenre {
         name: String,
     },
+    /// Permanently deletes the audio file and its library row.
+    DeleteTrack {
+        track_id: i64,
+    },
+    /// Opens the file's parent folder, with the file selected when the file manager supports it.
+    RevealTrack {
+        track_id: i64,
+    },
 }
 
 fn default_query_limit() -> u32 {

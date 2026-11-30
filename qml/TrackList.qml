@@ -8,6 +8,7 @@ import "ink.js" as Ink
 // Reusable track rows, or cover tiles when the service is in tiles mode.
 // Row / title click plays/toggles; artist, album, and genre links only activate
 // when the pointer is over their text. A tile click plays the track.
+// Right-click opens play, open, and delete actions.
 Item {
   id: root
 
@@ -45,6 +46,10 @@ Item {
       return
     }
     service.playOrToggle(Number(track.id), queueScope, null)
+  }
+
+  function openMenu(track) {
+    trackMenu.show(track)
   }
 
   property int keyboardIndex: -1
@@ -225,8 +230,12 @@ Item {
       id: rowArea
       anchors.fill: parent
       hoverEnabled: true
+      acceptedButtons: Qt.LeftButton | Qt.RightButton
       cursorShape: Qt.PointingHandCursor
-      onClicked: root.playTrack(row.modelData)
+      onClicked: function(mouse) {
+        if (mouse.button === Qt.RightButton) root.openMenu(row.modelData)
+        else if (mouse.button === Qt.LeftButton) root.playTrack(row.modelData)
+      }
     }
 
     Row {
@@ -325,9 +334,14 @@ Item {
               id: artistArea
               anchors.fill: parent
               hoverEnabled: true
+              acceptedButtons: Qt.LeftButton | Qt.RightButton
               cursorShape: row.hasArtist ? Qt.PointingHandCursor : Qt.ArrowCursor
               enabled: row.hasArtist
-              onClicked: if (root.service) root.service.openArtistFromTrack(row.modelData)
+              onClicked: function(mouse) {
+                if (mouse.button === Qt.RightButton) root.openMenu(row.modelData)
+                else if (mouse.button === Qt.LeftButton && root.service)
+                  root.service.openArtistFromTrack(row.modelData)
+              }
             }
           }
 
@@ -353,9 +367,14 @@ Item {
               id: albumArea
               anchors.fill: parent
               hoverEnabled: true
+              acceptedButtons: Qt.LeftButton | Qt.RightButton
               cursorShape: row.hasAlbum ? Qt.PointingHandCursor : Qt.ArrowCursor
               enabled: row.hasAlbum
-              onClicked: if (root.service) root.service.openAlbumFromTrack(row.modelData)
+              onClicked: function(mouse) {
+                if (mouse.button === Qt.RightButton) root.openMenu(row.modelData)
+                else if (mouse.button === Qt.LeftButton && root.service)
+                  root.service.openAlbumFromTrack(row.modelData)
+              }
             }
           }
 
@@ -381,9 +400,14 @@ Item {
               id: genreArea
               anchors.fill: parent
               hoverEnabled: true
+              acceptedButtons: Qt.LeftButton | Qt.RightButton
               cursorShape: row.hasGenre ? Qt.PointingHandCursor : Qt.ArrowCursor
               enabled: row.hasGenre
-              onClicked: if (root.service) root.service.openGenreFromTrack(row.modelData)
+              onClicked: function(mouse) {
+                if (mouse.button === Qt.RightButton) root.openMenu(row.modelData)
+                else if (mouse.button === Qt.LeftButton && root.service)
+                  root.service.openGenreFromTrack(row.modelData)
+              }
             }
           }
         }
@@ -545,11 +569,21 @@ Item {
           id: tileArea
           anchors.fill: parent
           hoverEnabled: true
+          acceptedButtons: Qt.LeftButton | Qt.RightButton
           cursorShape: Qt.PointingHandCursor
-          onClicked: root.playTrack(tile.modelData)
+          onClicked: function(mouse) {
+            if (mouse.button === Qt.RightButton) root.openMenu(tile.modelData)
+            else if (mouse.button === Qt.LeftButton) root.playTrack(tile.modelData)
+          }
         }
       }
     }
+  }
+
+  TrackMenu {
+    id: trackMenu
+    service: root.service
+    onPlayRequested: function(track) { root.playTrack(track) }
   }
 
   Text {
