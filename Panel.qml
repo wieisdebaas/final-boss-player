@@ -49,7 +49,7 @@ Item {
     opened = true
     Qt.callLater(function() {
       root.keyRegion = "list"
-      focusScope.forceActiveFocus()
+      root.takeKeys()
       root.ensureList()
     })
   }
@@ -103,19 +103,29 @@ Item {
   }
 
   function ensureList() {
+    var claimed = service ? service.claimedList : null
+    if (service) service.claimedList = null
     if (keyRegion !== "list") {
       setFocusedList(null)
       return
     }
     var lists = pageLists()
     var slot = -1
-    for (var i = 0; i < lists.length; ++i) {
-      if (lists[i] === focusedList) slot = i
+    if (claimed) {
+      for (var c = 0; c < lists.length; ++c) {
+        if (lists[c] === claimed) slot = c
+      }
+    }
+    if (slot < 0) {
+      for (var i = 0; i < lists.length; ++i) {
+        if (lists[i] === focusedList) slot = i
+      }
     }
     if (slot >= 0) {
       contentSlot = slot
-      if (focusedList.keyboardIndex < 0) focusedList.jumpKeyboardStart()
-      setFocusedList(focusedList)
+      var list = lists[slot]
+      if (list.keyboardIndex < 0) list.jumpKeyboardStart()
+      setFocusedList(list)
       return
     }
     contentSlot = 0
@@ -127,9 +137,24 @@ Item {
     setFocusedList(lists[0])
   }
 
+  function syncMenu() {
+    var page = currentPage
+    for (var i = 0; i < sidebarItems.length; ++i) {
+      if (sidebarItems[i].page === page) {
+        menuIndex = i
+        return
+      }
+    }
+  }
+
+  function takeKeys() {
+    keyCatcher.forceActiveFocus()
+  }
+
   function focusRegion(region) {
+    if (region === "menu") syncMenu()
     keyRegion = region
-    focusScope.forceActiveFocus()
+    takeKeys()
     ensureList()
   }
 
@@ -213,14 +238,14 @@ Item {
   function releaseEditing() {
     var field = editingInput()
     if (field && field.focus) field.focus = false
-    focusScope.forceActiveFocus()
+    takeKeys()
   }
 
   // Open the list this queue came from and center the playing track.
   function hopToPlaying() {
     if (!service || !service.openPlayingContext()) return
     keyRegion = "list"
-    focusScope.forceActiveFocus()
+    takeKeys()
     ensureList()
   }
 
@@ -236,9 +261,29 @@ Item {
   }
 
   function handleKey(event) {
-    if (service && service.textEditing) return
     var key = event.key
     var ctrl = (event.modifiers & Qt.ControlModifier) !== 0
+    // Tab leaves a text field. A plain catcher receives it; the focus scope
+    // does not, once the field or a list has taken focus.
+    if (key === Qt.Key_Tab || key === Qt.Key_Backtab) {
+      var toList = key === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier) === 0
+      moveRegion(toList)
+      event.accepted = true
+      return
+    }
+    // Seen only when no text field ate it, so this is the hop, not Copy.
+    if (ctrl && key === Qt.Key_C) {
+      hopToPlaying()
+      event.accepted = true
+      return
+    }
+    if (service && service.textEditing) return
+    // Ctrl+arrows are playback shortcuts. Accept them so the highlight stays.
+    if (ctrl && (key === Qt.Key_Up || key === Qt.Key_Down
+                 || key === Qt.Key_Left || key === Qt.Key_Right)) {
+      event.accepted = true
+      return
+    }
     if (key === Qt.Key_Up) {
       if (keyRegion === "menu") menuIndex = clampMenu(menuIndex - 1)
       else moveInLists(0, -1)
@@ -252,20 +297,12 @@ Item {
       return
     }
     if (key === Qt.Key_Left) {
-      if (ctrl) {
-        if (service) service.previous()
-      } else if (keyRegion === "list") {
-        moveInLists(-1, 0)
-      }
+      if (keyRegion === "list") moveInLists(-1, 0)
       event.accepted = true
       return
     }
     if (key === Qt.Key_Right) {
-      if (ctrl) {
-        if (service) service.next()
-      } else if (keyRegion === "list") {
-        moveInLists(1, 0)
-      }
+      if (keyRegion === "list") moveInLists(1, 0)
       event.accepted = true
       return
     }
@@ -300,11 +337,20 @@ Item {
       anchors.fill: parent
       focus: true
 
-      // Return keyboard focus to the scope when leaving the search field.
+      // Plain item, not the scope. forceActiveFocus() on a FocusScope
+      // returns to whichever child last had focus, so Tab and the arrows
+      // never come back after the search field or a list takes them.
+      Item {
+        id: keyCatcher
+        anchors.fill: parent
+        focus: true
+        Keys.onPressed: function(event) { root.handleKey(event) }
+
+      // Return keyboard focus here when leaving the search field.
       Connections {
         target: root
         function onCurrentPageChanged() {
-          if (root.currentPage !== "search") focusScope.forceActiveFocus()
+          if (root.currentPage !== "search") root.takeKeys()
         }
       }
 
@@ -312,6 +358,11 @@ Item {
         target: root.service
         function onKeyboardLayoutChanged() {
           Qt.callLater(function() { root.ensureList() })
+        }
+        function onKeyboardClaimed() {
+          root.keyRegion = "list"
+          root.ensureList()
+          root.takeKeys()
         }
       }
 
@@ -324,10 +375,8 @@ Item {
         }
       }
 
-      Keys.onPressed: function(event) { root.handleKey(event) }
-
-      // Window shortcuts receive ShortcutOverride events before focused text
-      // inputs can consume editing keys.
+      // Playback chords still fire while a text field is focused. Tab, Shift+Tab,
+      // and Ctrl+C are handled on the catcher so the highlight can take focus back.
       Shortcut {
         sequence: "Space"
         context: Qt.WindowShortcut
@@ -398,27 +447,10 @@ Item {
         context: Qt.WindowShortcut
         onActivated: if (root.service) root.service.tiles = true
       }
-      // Copy stays available while a text field is focused.
-      Shortcut {
-        sequence: "Ctrl+C"
-        context: Qt.WindowShortcut
-        enabled: !(root.service && root.service.textEditing)
-        onActivated: root.hopToPlaying()
-      }
       Shortcut {
         sequence: "Escape"
         context: Qt.WindowShortcut
         onActivated: root.requestClose()
-      }
-      Shortcut {
-        sequence: "Tab"
-        context: Qt.WindowShortcut
-        onActivated: root.moveRegion(true)
-      }
-      Shortcut {
-        sequence: "Shift+Tab"
-        context: Qt.WindowShortcut
-        onActivated: root.moveRegion(false)
       }
 
       Row {
@@ -492,7 +524,11 @@ Item {
                   anchors.fill: parent
                   hoverEnabled: true
                   cursorShape: Qt.PointingHandCursor
-                  onClicked: if (root.service) root.service.navigate(item.modelData.page)
+                  onClicked: {
+                    root.menuIndex = item.index
+                    if (root.service) root.service.navigate(item.modelData.page)
+                    root.focusRegion("menu")
+                  }
                 }
               }
             }
@@ -573,6 +609,7 @@ Item {
           mouse.accepted = false
           if (!keep) Qt.callLater(root.releaseEditing)
         }
+      }
       }
     }
   }

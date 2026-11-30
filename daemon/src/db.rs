@@ -170,6 +170,14 @@ pub struct AlbumGap {
     pub duration_ms: i64,
 }
 
+/// An album already looked up online, ready for file tag write-back.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TagBackfillAlbum {
+    pub id: i64,
+    pub genre: Option<String>,
+    pub paths: Vec<String>,
+}
+
 /// Where a genre or artist tile can find a picture.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CoverLead {
@@ -890,6 +898,66 @@ impl Db {
         self.connection
             .execute("UPDATE albums SET has_cover = 1 WHERE id = ?1", [album_id])?;
         Ok(())
+    }
+
+    /// Albums with a successful metadata lookup, for writing tags into files.
+    pub fn albums_for_tag_backfill(&self) -> Result<Vec<TagBackfillAlbum>> {
+        let mut stored = self.connection.prepare(
+            "SELECT album_key, genre FROM metadata_lookups WHERE status = 'found'",
+        )?;
+        let found: Vec<(String, Option<String>)> = stored
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect::<Result<_>>()?;
+        drop(stored);
+        if found.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let mut albums = self.connection.prepare(
+            "SELECT a.id, a.name,
+                    CASE
+                      WHEN TRIM(a.album_artist) != '' THEN a.album_artist
+                      ELSE COALESCE((
+                        SELECT t2.artist FROM tracks t2
+                        WHERE t2.album_id = a.id
+                          AND t2.artist IS NOT NULL AND TRIM(t2.artist) != ''
+                        ORDER BY COALESCE(t2.disc_no, 1),
+                                 COALESCE(t2.track_no, 2147483647), t2.id
+                        LIMIT 1
+                      ), '')
+                    END
+             FROM albums a",
+        )?;
+        let rows: Vec<(i64, String, String)> = albums
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+            .collect::<Result<_>>()?;
+        drop(albums);
+
+        let mut out = Vec::new();
+        for (id, name, artist) in rows {
+            let key = album_key(&artist, &name);
+            let Some((_, lookup_genre)) = found.iter().find(|(stored, _)| stored == &key) else {
+                continue;
+            };
+            let genre = match lookup_genre
+                .as_deref()
+                .map(str::trim)
+                .filter(|genre| !genre.is_empty())
+            {
+                Some(genre) => Some(genre.to_owned()),
+                None => self.connection.query_row(
+                    "SELECT genre FROM tracks
+                     WHERE album_id = ?1 AND genre IS NOT NULL AND TRIM(genre) != ''
+                     ORDER BY id LIMIT 1",
+                    [id],
+                    |row| row.get::<_, String>(0),
+                ).ok(),
+            };
+            let tracks = self.album_tracks(id)?;
+            let paths = tracks.into_iter().map(|track| track.path).collect();
+            out.push(TagBackfillAlbum { id, genre, paths });
+        }
+        Ok(out)
     }
 
     /// Writes remembered genres back onto tracks a rescan cleared.

@@ -346,6 +346,7 @@ async fn dispatch(line: &str, context: &ServerContext) -> ServerMessage {
                 | "set_repeat"
                 | "set_normalize"
                 | "set_update_metadata"
+                | "set_force_overwrite_tags"
                 | "get_genre_art"
                 | "play_genre"
                 | "delete_track"
@@ -409,6 +410,9 @@ async fn dispatch(line: &str, context: &ServerContext) -> ServerMessage {
         }
         Command::SetUpdateMetadata { enabled } => {
             playback(request.id, context, Cmd::SetUpdateMetadata(enabled)).await
+        }
+        Command::SetForceOverwriteTags { enabled } => {
+            playback(request.id, context, Cmd::SetForceOverwriteTags(enabled)).await
         }
         Command::DeleteTrack { track_id } => delete_track(request.id, context, track_id).await,
         Command::RevealTrack { track_id } => reveal_track(request.id, context, track_id).await,
@@ -1033,7 +1037,7 @@ fn watch_metadata(context: ServerContext) {
         let mut changes = state.subscribe();
         let mut current = state.snapshot().await;
         if metadata_should_start(None, &current) {
-            spawn_metadata(&context);
+            spawn_metadata(&context, current.force_overwrite_tags);
         }
         loop {
             match changes.recv().await {
@@ -1043,7 +1047,7 @@ fn watch_metadata(context: ServerContext) {
                         state.set_metadata_progress(None).await;
                     }
                     if metadata_should_start(Some(&current), &next) {
-                        spawn_metadata(&context);
+                        spawn_metadata(&context, next.force_overwrite_tags);
                     }
                     current = next;
                 }
@@ -1065,7 +1069,11 @@ fn metadata_should_start(
     }
     match previous {
         None => true,
-        Some(previous) => !previous.update_metadata || is_scanning(previous),
+        Some(previous) => {
+            !previous.update_metadata
+                || is_scanning(previous)
+                || previous.force_overwrite_tags != next.force_overwrite_tags
+        }
     }
 }
 
@@ -1075,7 +1083,8 @@ fn metadata_should_cancel(
 ) -> bool {
     let turned_off = previous.update_metadata && !next.update_metadata;
     let scan_started = !is_scanning(previous) && is_scanning(next);
-    turned_off || scan_started
+    let force_changed = previous.force_overwrite_tags != next.force_overwrite_tags;
+    turned_off || scan_started || force_changed
 }
 
 fn is_scanning(state: &crate::protocol::PlayerState) -> bool {
@@ -1087,7 +1096,7 @@ fn is_scanning(state: &crate::protocol::PlayerState) -> bool {
         .unwrap_or(false)
 }
 
-fn spawn_metadata(context: &ServerContext) {
+fn spawn_metadata(context: &ServerContext, force_overwrite: bool) {
     let (Some(db_path), Some(art_dir)) = (context.db_path.clone(), context.art_dir.clone()) else {
         return;
     };
@@ -1110,11 +1119,18 @@ fn spawn_metadata(context: &ServerContext) {
         }
     });
     tokio::task::spawn_blocking(move || {
-        crate::lookup::enrich_library(&db_path, &art_dir, &state, generation, |progress| {
-            if state.metadata_is_current(generation) {
-                let _ = tx.blocking_send(progress);
-            }
-        });
+        crate::lookup::enrich_library(
+            &db_path,
+            &art_dir,
+            &state,
+            generation,
+            force_overwrite,
+            |progress| {
+                if state.metadata_is_current(generation) {
+                    let _ = tx.blocking_send(progress);
+                }
+            },
+        );
     });
 }
 

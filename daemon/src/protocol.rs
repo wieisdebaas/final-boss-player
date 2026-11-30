@@ -78,6 +78,9 @@ pub enum Command {
     SetUpdateMetadata {
         enabled: bool,
     },
+    SetForceOverwriteTags {
+        enabled: bool,
+    },
     GetArt {
         album_id: i64,
     },
@@ -146,6 +149,9 @@ pub struct PlayerState {
     /// When set, a scan also fills missing genre and cover art from the network.
     #[serde(default)]
     pub update_metadata: bool,
+    /// When set with update_metadata, replace existing file genre/cover tags.
+    #[serde(default)]
+    pub force_overwrite_tags: bool,
     /// Progress of that lookup: `{looking, looked, total}`.
     #[serde(default)]
     pub metadata: Option<Value>,

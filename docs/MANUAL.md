@@ -134,7 +134,8 @@ While `finalbossd` is running, system media keys and tools that speak MPRIS cont
 - **Remove folder** — Settings → remove that path. Tracks for that root leave the index; files on disk are untouched.
 - **Rescan** — Settings → Rescan. Use a full rescan when a NAS has flaky timestamps or you renamed many files.
 - **Same volume** — Settings → Same volume. Quiet and loud files are leveled so the next song plays at a similar volume. The slider still sets how loud the player is overall.
-- **Update metadata while scanning** — Settings checkbox, off by default. When it is on, a scan fills in missing genre and album art from MusicBrainz. Files with no artist and album are identified with an AcoustID fingerprint. Nothing is written back into the audio files. The first pass over a large library is slow on purpose (about one album per second).
+- **Update metadata while scanning** — Settings checkbox, off by default. When it is on, a scan fills in missing genre and album art from MusicBrainz and writes empty genre/cover tags into the audio files so other apps (for example Symfonium) can see them. Files with no artist and album are identified with an AcoustID fingerprint. The first pass over a large library is slow on purpose (about one album per second).
+- **Force overwrite tags** — Shown under the metadata checkbox when that option is on. Replaces existing genre and cover tags on disk with MusicBrainz results.
 - **Offline share** — If a mount is missing, that folder shows as unavailable. Remount and rescan or wait for the next scan; the shell should stay responsive.
 
 Supported for indexing: FLAC, MP3, M4A/AAC, WAV, OGG, OPUS.  
@@ -152,7 +153,7 @@ Supported for indexing: FLAC, MP3, M4A/AAC, WAV, OGG, OPUS.
 | Daemon binary | `~/.local/lib/finalboss/finalbossd` |
 | Plugin | `~/.config/omarchy/plugins/io.github.finalboss.player` |
 
-Original audio files are never modified or copied into these locations.
+Audio files are not copied into these locations. Genre and cover tags are written into the files only when **Update metadata while scanning** is on.
 
 ---
 

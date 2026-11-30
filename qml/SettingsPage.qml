@@ -301,7 +301,66 @@ Item {
         wrapMode: Text.Wrap
         color: Ink.quiet(Color.foreground, Color.background)
         font.pixelSize: 12
-        text: "Fill in missing genre and album art from MusicBrainz. Your files are not modified."
+        text: "Fill missing genre and album art from MusicBrainz, and write empty tags into your files."
+      }
+    }
+
+    Row {
+      id: forceRow
+      width: Math.min(root.formWidth, parent.width)
+      spacing: 12
+      visible: !!(root.service && root.service.updateMetadata)
+
+      Item {
+        id: forceToggle
+        width: forceBox.width + forceLabel.implicitWidth + 8
+        height: 34
+        anchors.verticalCenter: parent.verticalCenter
+        opacity: enabled ? 1 : 0.4
+        property bool enabled: !!(root.service && root.service.connected && root.service.updateMetadata)
+
+        Rectangle {
+          id: forceBox
+          width: 18
+          height: 18
+          anchors.verticalCenter: parent.verticalCenter
+          radius: 3
+          border.width: 1
+          border.color: Color.accent
+          color: root.service && root.service.forceOverwriteTags ? Color.accent : "transparent"
+          Text {
+            anchors.centerIn: parent
+            visible: !!(root.service && root.service.forceOverwriteTags)
+            text: "\u2713"
+            color: Color.background
+            font.pixelSize: 12
+          }
+        }
+        Text {
+          id: forceLabel
+          anchors.left: forceBox.right
+          anchors.leftMargin: 8
+          anchors.verticalCenter: parent.verticalCenter
+          color: Ink.title(Color.foreground, Color.background)
+          font.pixelSize: 13
+          text: "Force overwrite tags"
+        }
+        MouseArea {
+          anchors.fill: parent
+          enabled: forceToggle.enabled
+          cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+          onClicked: if (root.service)
+            root.service.setForceOverwriteTags(!root.service.forceOverwriteTags)
+        }
+      }
+
+      Text {
+        width: Math.max(0, forceRow.width - forceToggle.width - forceRow.spacing)
+        anchors.verticalCenter: parent.verticalCenter
+        wrapMode: Text.Wrap
+        color: Ink.quiet(Color.foreground, Color.background)
+        font.pixelSize: 12
+        text: "Replace existing genre and cover tags on disk with MusicBrainz results."
       }
     }
 

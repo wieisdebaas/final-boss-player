@@ -490,14 +490,31 @@ fn metadata_switch_is_remembered_with_the_volume_switch() {
     let (mut first, _) = engine();
     first.load_settings(&path);
     first.set_update_metadata(true);
+    first.set_force_overwrite_tags(true);
     first.set_normalize(true);
     assert!(first.view().update_metadata);
+    assert!(first.view().force_overwrite_tags);
     assert!(first.view().normalize);
 
     let (mut restored, _) = engine();
     restored.load_settings(&path);
     assert!(restored.view().update_metadata);
+    assert!(restored.view().force_overwrite_tags);
     assert!(restored.view().normalize);
+}
+
+#[test]
+fn force_overwrite_requires_metadata_update() {
+    let (mut engine, _) = engine();
+    engine.set_force_overwrite_tags(true);
+    assert!(!engine.view().force_overwrite_tags);
+
+    engine.set_update_metadata(true);
+    engine.set_force_overwrite_tags(true);
+    assert!(engine.view().force_overwrite_tags);
+
+    engine.set_update_metadata(false);
+    assert!(!engine.view().force_overwrite_tags);
 }
 
 #[test]

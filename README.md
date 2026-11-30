@@ -171,8 +171,9 @@ Design and implementation notes live under `docs/superpowers/` for contributors.
 
 No accounts and no cloud library. Music stays on your mounts. Online genre and
 cover lookup runs only when **Update metadata while scanning** is checked in
-Settings. That writes into the local index and the artwork cache, not into
-your audio files.
+Settings. That updates the local index and artwork cache, and writes empty
+genre/cover tags into your audio files (or overwrites them when **Force
+overwrite tags** is also on).
 
 ## License
 

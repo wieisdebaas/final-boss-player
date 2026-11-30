@@ -459,6 +459,8 @@ pub struct Engine {
     normalize: bool,
     /// Fill missing genre and cover art from the network during a scan.
     update_metadata: bool,
+    /// Replace existing file genre/cover tags when writing metadata.
+    force_overwrite_tags: bool,
     /// Gain for the loaded track. `1.0` when normalization is off.
     track_gain: f32,
     gains: HashMap<String, f32>,
@@ -478,6 +480,7 @@ impl Engine {
             queue_scope: "album".into(),
             normalize: false,
             update_metadata: false,
+            force_overwrite_tags: false,
             track_gain: 1.0,
             gains: HashMap::new(),
             settings_path: None,
@@ -530,6 +533,7 @@ impl Engine {
             scope: self.queue_scope.clone(),
             normalize: self.normalize,
             update_metadata: self.update_metadata,
+            force_overwrite_tags: self.force_overwrite_tags,
         }
     }
 
@@ -651,6 +655,14 @@ impl Engine {
 
     pub fn set_update_metadata(&mut self, enabled: bool) {
         self.update_metadata = enabled;
+        if !enabled {
+            self.force_overwrite_tags = false;
+        }
+        self.save_settings();
+    }
+
+    pub fn set_force_overwrite_tags(&mut self, enabled: bool) {
+        self.force_overwrite_tags = enabled && self.update_metadata;
         self.save_settings();
     }
 
@@ -667,10 +679,13 @@ impl Engine {
             normalize: bool,
             #[serde(default)]
             update_metadata: bool,
+            #[serde(default)]
+            force_overwrite_tags: bool,
         }
         if let Ok(saved) = serde_json::from_slice::<Saved>(&bytes) {
             self.normalize = saved.normalize;
             self.update_metadata = saved.update_metadata;
+            self.force_overwrite_tags = saved.force_overwrite_tags && saved.update_metadata;
         }
     }
 
@@ -681,6 +696,7 @@ impl Engine {
         let body = serde_json::json!({
             "normalize": self.normalize,
             "update_metadata": self.update_metadata,
+            "force_overwrite_tags": self.force_overwrite_tags,
         });
         let Ok(bytes) = serde_json::to_vec(&body) else {
             return;
@@ -871,6 +887,7 @@ pub enum Cmd {
     SetRepeat(String),
     SetNormalize(bool),
     SetUpdateMetadata(bool),
+    SetForceOverwriteTags(bool),
     DropTrack {
         track_id: i64,
     },
@@ -1021,6 +1038,10 @@ fn apply(engine: &mut Engine, cmd: Cmd) -> Result<(), PlayError> {
         }
         Cmd::SetUpdateMetadata(enabled) => {
             engine.set_update_metadata(enabled);
+            Ok(())
+        }
+        Cmd::SetForceOverwriteTags(enabled) => {
+            engine.set_force_overwrite_tags(enabled);
             Ok(())
         }
         Cmd::DropTrack { track_id } => engine.drop_track(track_id),

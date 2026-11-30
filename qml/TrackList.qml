@@ -37,6 +37,11 @@ Item {
   }
 
   function playTrack(track) {
+    var index = trackIndex(Number(track && track.id))
+    if (index >= 0) {
+      keyboardIndex = index
+      if (service) service.claimKeyboard(root)
+    }
     if (!service) return
     if (queueScope === "search") {
       var ids = []
@@ -166,6 +171,7 @@ Item {
     visible: !root.tiled
     clip: true
     model: root.tiled ? [] : root.tracks
+    keyNavigationEnabled: false
     boundsBehavior: Flickable.StopAtBounds
     ScrollBar.vertical: ScrollBar {
       policy: ScrollBar.AsNeeded
@@ -431,6 +437,7 @@ Item {
     visible: root.tiled
     clip: true
     model: root.tiled ? root.tracks : []
+    keyNavigationEnabled: false
     cellWidth: root.cellWidth
     cellHeight: root.cellHeight
     boundsBehavior: Flickable.StopAtBounds

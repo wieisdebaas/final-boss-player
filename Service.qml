@@ -42,6 +42,7 @@ Item {
     repeat: "off",
     normalize: false,
     update_metadata: false,
+    force_overwrite_tags: false,
     metadata: null,
     scan: null,
     folders: [],
@@ -57,6 +58,7 @@ Item {
   readonly property bool shuffle: playerState.shuffle === true
   readonly property bool normalize: playerState.normalize === true
   readonly property bool updateMetadata: playerState.update_metadata === true
+  readonly property bool forceOverwriteTags: playerState.force_overwrite_tags === true
   readonly property var track: playerState.track || null
   readonly property string title: track && track.title ? String(track.title) : ""
   readonly property string artist: track && track.artist ? String(track.artist) : ""
@@ -82,6 +84,14 @@ Item {
 
   function noteKeyboard() {
     keyboardLayoutChanged()
+  }
+
+  // The row a click selected. The panel applies it once, then clears it.
+  property var claimedList: null
+  signal keyboardClaimed()
+  function claimKeyboard(list) {
+    claimedList = list
+    keyboardClaimed()
   }
 
   function navigate(page) {
@@ -355,6 +365,9 @@ Item {
   }
   function setUpdateMetadata(enabled) {
     return request("set_update_metadata", { enabled: enabled === true }, null)
+  }
+  function setForceOverwriteTags(enabled) {
+    return request("set_force_overwrite_tags", { enabled: enabled === true }, null)
   }
 
   property int metadataLooked: -1

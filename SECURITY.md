@@ -18,5 +18,6 @@ issues for unfixed vulnerabilities.
 ## Notes for operators
 
 - Only add music folders you trust; the daemon reads those trees and embedded tags.
+- With **Update metadata while scanning** on, the daemon may write genre and cover tags into those files (empty tags by default, or overwrite when **Force overwrite tags** is on).
 - The JSON-RPC socket is user-local (`XDG_RUNTIME_DIR`); do not expose it on the network.
 - Artwork thumbnails are cached under `~/.cache/finalboss/`.

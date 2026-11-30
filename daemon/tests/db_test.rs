@@ -681,6 +681,12 @@ fn genres_group_tracks_and_a_lookup_is_remembered() {
         db.genre_tracks("Rock", 20, 0).unwrap()[0].genre.as_deref(),
         Some("Rock")
     );
+
+    let backfill = db.albums_for_tag_backfill().unwrap();
+    assert_eq!(backfill.len(), 1);
+    assert_eq!(backfill[0].id, album_id);
+    assert_eq!(backfill[0].genre.as_deref(), Some("Rock"));
+    assert_eq!(backfill[0].paths, vec!["/music/bare.flac".to_string()]);
 }
 
 #[test]
