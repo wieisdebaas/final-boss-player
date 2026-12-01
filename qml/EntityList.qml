@@ -212,6 +212,7 @@ Item {
           color: Color.accent
           font.pixelSize: 15
           font.bold: true
+          textFormat: Text.PlainText
           text: String(row.modelData.name || "?").charAt(0).toUpperCase()
         }
       }
@@ -228,6 +229,7 @@ Item {
           elide: Text.ElideRight
           color: root.titleColor
           font.pixelSize: 13
+          textFormat: Text.PlainText
           text: String(row.modelData.name || "Unknown")
         }
         Text {
@@ -235,6 +237,7 @@ Item {
           elide: Text.ElideRight
           color: root.metaColor
           font.pixelSize: 12
+          textFormat: Text.PlainText
           text: root.secondaryOf(row.modelData)
         }
       }
@@ -339,6 +342,7 @@ Item {
             color: Color.accent
             font.pixelSize: 28
             font.bold: true
+            textFormat: Text.PlainText
             text: String(tile.modelData.name || "?").charAt(0).toUpperCase()
           }
         }
@@ -356,6 +360,7 @@ Item {
             elide: Text.ElideRight
             color: root.titleColor
             font.pixelSize: 13
+            textFormat: Text.PlainText
             text: String(tile.modelData.name || "Unknown")
           }
           Text {
@@ -363,6 +368,7 @@ Item {
             elide: Text.ElideRight
             color: root.metaColor
             font.pixelSize: 12
+            textFormat: Text.PlainText
             text: root.secondaryOf(tile.modelData)
           }
         }
@@ -398,6 +404,7 @@ Item {
     visible: !root.items || root.items.length === 0
     color: root.quietColor
     font.pixelSize: 13
+    textFormat: Text.PlainText
     text: root.emptyText
   }
 }
