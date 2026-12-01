@@ -21,3 +21,4 @@ issues for unfixed vulnerabilities.
 - With **Update metadata while scanning** on, the daemon may write genre and cover tags into those files (empty tags by default, or overwrite when **Force overwrite tags** is on).
 - The JSON-RPC socket is user-local (`XDG_RUNTIME_DIR`); do not expose it on the network.
 - Artwork thumbnails are cached under `~/.cache/finalboss/`.
+- Library names, tags, file paths, and daemon errors are drawn as plain text. A tag that contains HTML cannot make the window load a remote image.
