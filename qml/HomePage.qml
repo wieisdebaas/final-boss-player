@@ -69,6 +69,7 @@ Item {
         elide: Text.ElideRight
         color: root.errorText !== "" ? Color.urgent : Ink.meta(Color.foreground, Color.background)
         font.pixelSize: 12
+        textFormat: Text.PlainText
         text: root.errorText !== "" ? root.errorText
           : (root.loading ? "Loading\u2026"
             : (root.stats

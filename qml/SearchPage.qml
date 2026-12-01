@@ -319,6 +319,7 @@ Item {
       color: root.errorText !== "" ? Color.urgent : Ink.meta(Color.foreground, Color.background)
       font.pixelSize: 12
       visible: root.errorText !== "" || root.loading || root.queryText.trim() !== ""
+      textFormat: Text.PlainText
       text: root.errorText !== "" ? root.errorText
         : (root.loading ? "Searching\u2026" : root.results.length + " results")
     }
