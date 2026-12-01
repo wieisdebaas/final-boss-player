@@ -149,6 +149,7 @@ Rectangle {
         font.pixelSize: 14
         font.bold: true
         font.underline: footerTitleArea.containsMouse && footerTitleArea.enabled
+        textFormat: Text.PlainText
         text: root.service && root.service.hasMedia ? root.service.title : "Nothing playing"
         MouseArea {
           id: footerTitleArea
@@ -190,6 +191,7 @@ Rectangle {
           color: footerArtistArea.containsMouse ? Color.accent : root.metaColor
           font.pixelSize: 12
           font.underline: footerArtistArea.containsMouse
+          textFormat: Text.PlainText
           text: footerByline.artistName
           visible: text !== ""
           MouseArea {
@@ -215,6 +217,7 @@ Rectangle {
           color: footerAlbumArea.containsMouse ? Color.accent : root.metaColor
           font.pixelSize: 12
           font.underline: footerAlbumArea.containsMouse
+          textFormat: Text.PlainText
           text: footerByline.albumName
           visible: text !== ""
           MouseArea {
@@ -240,6 +243,7 @@ Rectangle {
           color: footerGenreArea.containsMouse ? Color.accent : root.metaColor
           font.pixelSize: 12
           font.underline: footerGenreArea.containsMouse
+          textFormat: Text.PlainText
           text: footerByline.genreName
           visible: text !== ""
           MouseArea {
