@@ -714,16 +714,18 @@ fn delete_track_file(db_path: &Path, track_id: i64) -> Result<bool, crate::files
             .list_folders()
             .map_err(|error| crate::files::LocateError::new("database_error", error.to_string()))?;
         let folders: Vec<String> = folders.into_iter().map(|folder| folder.path).collect();
-        ResolvedTrack {
+        let resolved = ResolvedTrack {
             located: crate::files::locate(&folders, &track.path)?,
             stored: PathBuf::from(track.path),
-        }
+        };
+        (folders, resolved)
     };
+    let (folders, resolved) = resolved;
     let deleted = match &resolved.located {
         crate::files::Located::Present(path) => {
-            crate::files::delete_library_file(&resolved.stored, path).map_err(|error| {
-                crate::files::LocateError::new("delete_failed", error.to_string())
-            })?;
+            crate::files::delete_library_file(&folders, &resolved.stored, path).map_err(
+                |error| crate::files::LocateError::new("delete_failed", error.to_string()),
+            )?;
             true
         }
         crate::files::Located::Missing(_) => false,

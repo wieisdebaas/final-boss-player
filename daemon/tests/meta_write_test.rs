@@ -1,7 +1,11 @@
 #[allow(dead_code)]
+#[path = "../src/files.rs"]
+mod files;
+#[allow(dead_code)]
 #[path = "../src/meta.rs"]
 mod meta;
 
+use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -23,6 +27,11 @@ fn tiny_jpeg() -> Vec<u8> {
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0xda, 0x00, 0x08,
         0x01, 0x01, 0x00, 0x00, 0x3f, 0x00, 0x7f, 0xff, 0xd9,
     ]
+}
+
+fn write_in(root: &Path, path: &Path, write: &TagWrite<'_>) -> anyhow::Result<TagWriteOutcome> {
+    let folders = vec![root.to_string_lossy().into_owned()];
+    write_tags(&folders, path, write)
 }
 
 fn make_mp3(dir: &Path, name: &str) -> PathBuf {
@@ -49,12 +58,76 @@ fn make_mp3(dir: &Path, name: &str) -> PathBuf {
 }
 
 #[test]
+fn write_after_leaf_swap_leaves_the_outside_file() {
+    let temp = tempdir().unwrap();
+    let library = temp.path().join("music");
+    let outside = temp.path().join("outside");
+    std::fs::create_dir(&library).unwrap();
+    std::fs::create_dir(&outside).unwrap();
+    let song = make_mp3(&library, "song.mp3");
+    let canary = make_mp3(&outside, "secret.mp3");
+    let before = std::fs::read(&canary).unwrap();
+    std::fs::remove_file(&song).unwrap();
+    symlink(&canary, &song).unwrap();
+
+    let _ = write_in(
+        &library,
+        &song,
+        &TagWrite {
+            genre: Some("Jazz"),
+            cover_jpeg: None,
+            force: true,
+        },
+    );
+
+    assert_eq!(
+        std::fs::read(&canary).ok().as_deref(),
+        Some(before.as_slice()),
+        "tag write followed a swapped leaf out of the library"
+    );
+}
+
+#[test]
+fn write_after_ancestor_swap_leaves_the_outside_file() {
+    let temp = tempdir().unwrap();
+    let library = temp.path().join("music");
+    let album = library.join("album");
+    let outside = temp.path().join("outside");
+    std::fs::create_dir_all(&album).unwrap();
+    std::fs::create_dir(&outside).unwrap();
+    let song = make_mp3(&album, "song.mp3");
+    let canary = outside.join("song.mp3");
+    std::fs::copy(&song, &canary).unwrap();
+    let before = std::fs::read(&canary).unwrap();
+    let parked = library.join("album.real");
+    std::fs::rename(&album, &parked).unwrap();
+    symlink(&outside, &album).unwrap();
+
+    let _ = write_in(
+        &library,
+        &album.join("song.mp3"),
+        &TagWrite {
+            genre: Some("Jazz"),
+            cover_jpeg: None,
+            force: true,
+        },
+    );
+
+    assert_eq!(
+        std::fs::read(&canary).ok().as_deref(),
+        Some(before.as_slice()),
+        "tag write followed a swapped ancestor out of the library"
+    );
+}
+
+#[test]
 fn fills_empty_genre() {
     let dir = tempdir().unwrap();
     let path = make_mp3(dir.path(), "empty.mp3");
     assert!(meta::read(&path).unwrap().genre.is_none());
 
-    let outcome = write_tags(
+    let outcome = write_in(
+        dir.path(),
         &path,
         &TagWrite {
             genre: Some("Jazz"),
@@ -71,7 +144,8 @@ fn fills_empty_genre() {
 fn leaves_existing_genre_without_force() {
     let dir = tempdir().unwrap();
     let path = make_mp3(dir.path(), "tagged.mp3");
-    write_tags(
+    write_in(
+        dir.path(),
         &path,
         &TagWrite {
             genre: Some("Rock"),
@@ -81,7 +155,8 @@ fn leaves_existing_genre_without_force() {
     )
     .unwrap();
 
-    let outcome = write_tags(
+    let outcome = write_in(
+        dir.path(),
         &path,
         &TagWrite {
             genre: Some("Jazz"),
@@ -98,7 +173,8 @@ fn leaves_existing_genre_without_force() {
 fn force_overwrites_genre() {
     let dir = tempdir().unwrap();
     let path = make_mp3(dir.path(), "force.mp3");
-    write_tags(
+    write_in(
+        dir.path(),
         &path,
         &TagWrite {
             genre: Some("Rock"),
@@ -108,7 +184,8 @@ fn force_overwrites_genre() {
     )
     .unwrap();
 
-    let outcome = write_tags(
+    let outcome = write_in(
+        dir.path(),
         &path,
         &TagWrite {
             genre: Some("Jazz"),
@@ -125,7 +202,8 @@ fn force_overwrites_genre() {
 fn already_equal_genre_is_unchanged() {
     let dir = tempdir().unwrap();
     let path = make_mp3(dir.path(), "same.mp3");
-    write_tags(
+    write_in(
+        dir.path(),
         &path,
         &TagWrite {
             genre: Some("Jazz"),
@@ -135,7 +213,8 @@ fn already_equal_genre_is_unchanged() {
     )
     .unwrap();
 
-    let outcome = write_tags(
+    let outcome = write_in(
+        dir.path(),
         &path,
         &TagWrite {
             genre: Some("Jazz"),
@@ -154,7 +233,8 @@ fn embeds_cover_when_missing() {
     assert!(!meta::read(&path).unwrap().has_art);
 
     let jpeg = tiny_jpeg();
-    let outcome = write_tags(
+    let outcome = write_in(
+        dir.path(),
         &path,
         &TagWrite {
             genre: None,
@@ -172,7 +252,8 @@ fn leaves_existing_cover_without_force() {
     let dir = tempdir().unwrap();
     let path = make_mp3(dir.path(), "has-art.mp3");
     let jpeg = tiny_jpeg();
-    write_tags(
+    write_in(
+        dir.path(),
         &path,
         &TagWrite {
             genre: None,
@@ -183,7 +264,8 @@ fn leaves_existing_cover_without_force() {
     .unwrap();
 
     let other = vec![0xff, 0xd8, 0xff, 0xd9]; // different bytes; still "has art"
-    let outcome = write_tags(
+    let outcome = write_in(
+        dir.path(),
         &path,
         &TagWrite {
             genre: None,

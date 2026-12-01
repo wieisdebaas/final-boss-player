@@ -119,6 +119,65 @@ fn file_uri_percent_encodes_spaces() {
 }
 
 #[test]
+fn delete_after_ancestor_swap_leaves_the_outside_file() {
+    let temp = tempdir().unwrap();
+    let library = temp.path().join("music");
+    let album = library.join("album");
+    std::fs::create_dir_all(&album).unwrap();
+    let song = album.join("song.flac");
+    std::fs::write(&song, b"audio").unwrap();
+    let outside = temp.path().join("outside");
+    std::fs::create_dir(&outside).unwrap();
+    let canary = outside.join("song.flac");
+    std::fs::write(&canary, b"SECRET").unwrap();
+
+    let folders = vec![library.to_string_lossy().into_owned()];
+    let Located::Present(canonical) = locate(&folders, song.to_str().unwrap()).unwrap() else {
+        panic!("expected the song to be inside the library");
+    };
+
+    let parked = library.join("album.real");
+    std::fs::rename(&album, &parked).unwrap();
+    symlink(&outside, &album).unwrap();
+
+    let _ = delete_library_file(&folders, &song, &canonical);
+
+    assert_eq!(
+        std::fs::read(&canary).ok().as_deref(),
+        Some(b"SECRET".as_slice()),
+        "deletion followed a swapped ancestor out of the library"
+    );
+}
+
+#[test]
+fn delete_after_leaf_swap_leaves_the_outside_file() {
+    let temp = tempdir().unwrap();
+    let library = temp.path().join("music");
+    std::fs::create_dir(&library).unwrap();
+    let song = library.join("song.flac");
+    std::fs::write(&song, b"audio").unwrap();
+    let outside = temp.path().join("outside");
+    std::fs::create_dir(&outside).unwrap();
+    let canary = outside.join("secret.flac");
+    std::fs::write(&canary, b"SECRET").unwrap();
+
+    let folders = vec![library.to_string_lossy().into_owned()];
+    let Located::Present(canonical) = locate(&folders, song.to_str().unwrap()).unwrap() else {
+        panic!("expected the song to be inside the library");
+    };
+    std::fs::remove_file(&song).unwrap();
+    symlink(&canary, &song).unwrap();
+
+    let _ = delete_library_file(&folders, &song, &canonical);
+
+    assert_eq!(
+        std::fs::read(&canary).ok().as_deref(),
+        Some(b"SECRET".as_slice()),
+        "deletion followed a swapped leaf out of the library"
+    );
+}
+
+#[test]
 fn deletes_an_inside_symlink_and_the_file_it_points_at() {
     let temp = tempdir().unwrap();
     let library = temp.path().join("music");
@@ -129,7 +188,8 @@ fn deletes_an_inside_symlink_and_the_file_it_points_at() {
     symlink(&target, &link).unwrap();
     let canonical = std::fs::canonicalize(&link).unwrap();
 
-    delete_library_file(&link, &canonical).unwrap();
+    let folders = vec![library.to_string_lossy().into_owned()];
+    delete_library_file(&folders, &link, &canonical).unwrap();
 
     assert!(!link.exists());
     assert!(!target.exists());
