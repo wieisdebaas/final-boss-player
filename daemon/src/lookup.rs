@@ -281,7 +281,13 @@ fn apply_outcome(
             let cover = art
                 .clone()
                 .or_else(|| art::load_cover_source(art_dir, gap.id).ok().flatten());
-            write_album_tags(db, gap.id, genre.as_deref(), cover.as_deref(), force_overwrite);
+            write_album_tags(
+                db,
+                gap.id,
+                genre.as_deref(),
+                cover.as_deref(),
+                force_overwrite,
+            );
             Ok(())
         }
     }
@@ -304,6 +310,7 @@ fn backfill_file_tags(db: &Db, art_dir: &Path, force_overwrite: bool) {
                 fs::read(&thumb).ok()
             });
         write_paths(
+            &folder_paths(db),
             &album.paths,
             album.genre.as_deref(),
             cover.as_deref(),
@@ -320,16 +327,30 @@ fn write_album_tags(
     force_overwrite: bool,
 ) {
     let paths = match db.album_tracks(album_id) {
-        Ok(tracks) => tracks.into_iter().map(|track| track.path).collect::<Vec<_>>(),
+        Ok(tracks) => tracks
+            .into_iter()
+            .map(|track| track.path)
+            .collect::<Vec<_>>(),
         Err(error) => {
             tracing::warn!(album_id, %error, "could not list tracks for tag write-back");
             return;
         }
     };
-    write_paths(&paths, genre, cover, force_overwrite);
+    write_paths(&folder_paths(db), &paths, genre, cover, force_overwrite);
+}
+
+fn folder_paths(db: &Db) -> Vec<String> {
+    match db.list_folders() {
+        Ok(folders) => folders.into_iter().map(|folder| folder.path).collect(),
+        Err(error) => {
+            tracing::warn!(%error, "could not list music folders for tag write-back");
+            Vec::new()
+        }
+    }
 }
 
 fn write_paths(
+    folders: &[String],
     paths: &[String],
     genre: Option<&str>,
     cover: Option<&[u8]>,
@@ -340,6 +361,7 @@ fn write_paths(
     }
     for path in paths {
         match meta::write_tags(
+            folders,
             Path::new(path),
             &TagWrite {
                 genre,
@@ -824,7 +846,9 @@ mod tests {
             .success());
 
         let db = Db::open(temp.path().join("library.sqlite")).unwrap();
-        let folder_id = db.upsert_folder(temp.path().to_str().unwrap(), None).unwrap();
+        let folder_id = db
+            .upsert_folder(temp.path().to_str().unwrap(), None)
+            .unwrap();
         let mut input = crate::db::TrackInput {
             folder_id,
             path: mp3.to_string_lossy().into_owned(),
@@ -871,7 +895,11 @@ mod tests {
         assert!(db.has_lookup(&album_key("Ada", "Cool")).unwrap());
 
         // A missing path must not undo the remembered lookup.
-        input.path = temp.path().join("missing.mp3").to_string_lossy().into_owned();
+        input.path = temp
+            .path()
+            .join("missing.mp3")
+            .to_string_lossy()
+            .into_owned();
         db.upsert_track(&input).unwrap();
         apply_outcome(
             &db,
@@ -914,7 +942,9 @@ mod tests {
             .success());
 
         let db = Db::open(temp.path().join("library.sqlite")).unwrap();
-        let folder_id = db.upsert_folder(temp.path().to_str().unwrap(), None).unwrap();
+        let folder_id = db
+            .upsert_folder(temp.path().to_str().unwrap(), None)
+            .unwrap();
         db.upsert_track(&crate::db::TrackInput {
             folder_id,
             path: mp3.to_string_lossy().into_owned(),

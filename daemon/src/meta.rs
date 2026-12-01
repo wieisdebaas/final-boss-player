@@ -1,3 +1,5 @@
+use std::fs::File;
+use std::io::ErrorKind;
 use std::path::Path;
 
 use anyhow::{Context, Result};
@@ -5,7 +7,7 @@ use lofty::config::WriteOptions;
 use lofty::file::{AudioFile, TaggedFileExt};
 use lofty::picture::{MimeType, Picture, PictureType};
 use lofty::prelude::{Accessor, ItemKey};
-use lofty::probe::read_from_path;
+use lofty::probe::{read_from, read_from_path};
 use lofty::tag::Tag;
 
 /// What to write into an audio file's tags.
@@ -21,12 +23,31 @@ pub enum TagWriteOutcome {
     Unchanged,
 }
 
-/// Writes genre and/or cover art into `path` using lofty.
+/// Writes genre and/or cover art into `path` when it is a regular file beneath
+/// one of `folders`. The new bytes are written to a temporary file in that
+/// directory and renamed into place, so a symlink cannot redirect the write.
 ///
 /// Empty-only unless `force` is set. Skips saving when nothing would change.
-pub fn write_tags(path: &Path, write: &TagWrite<'_>) -> Result<TagWriteOutcome> {
-    let mut tagged = read_from_path(path)
-        .with_context(|| format!("could not read audio metadata from {}", path.display()))?;
+pub fn write_tags(
+    folders: &[String],
+    path: &Path,
+    write: &TagWrite<'_>,
+) -> Result<TagWriteOutcome> {
+    let replaced = crate::files::replace_library_file(folders, path, |file| {
+        apply_tags(file, write)
+            .map(|outcome| outcome == TagWriteOutcome::Written)
+            .map_err(|error| std::io::Error::new(ErrorKind::Other, error.to_string()))
+    })
+    .with_context(|| format!("could not write audio metadata to {}", path.display()))?;
+    Ok(if replaced {
+        TagWriteOutcome::Written
+    } else {
+        TagWriteOutcome::Unchanged
+    })
+}
+
+fn apply_tags(file: &mut File, write: &TagWrite<'_>) -> Result<TagWriteOutcome> {
+    let mut tagged = read_from(file).context("could not read audio metadata")?;
 
     let has_primary = tagged.primary_tag().is_some();
     let has_any = has_primary || tagged.first_tag().is_some();
@@ -94,8 +115,8 @@ pub fn write_tags(path: &Path, write: &TagWrite<'_>) -> Result<TagWriteOutcome> 
     }
 
     tagged
-        .save_to_path(path, WriteOptions::default())
-        .with_context(|| format!("could not write audio metadata to {}", path.display()))?;
+        .save_to(file, WriteOptions::default())
+        .context("could not write audio metadata")?;
     Ok(TagWriteOutcome::Written)
 }
 
