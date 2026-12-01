@@ -296,6 +296,7 @@ Item {
           color: Color.accent
           font.pixelSize: 15
           font.bold: true
+          textFormat: Text.PlainText
           text: String(row.modelData.album || row.modelData.title || "?").charAt(0).toUpperCase()
         }
       }
@@ -310,6 +311,7 @@ Item {
           elide: Text.ElideRight
           color: row.isCurrent ? Color.accent : root.titleColor
           font.pixelSize: 13
+          textFormat: Text.PlainText
           text: String(row.modelData.title || "Untitled")
         }
 
@@ -334,6 +336,7 @@ Item {
             color: artistArea.containsMouse ? Color.accent : root.metaColor
           font.pixelSize: 12
           font.underline: artistArea.containsMouse
+            textFormat: Text.PlainText
             text: String(row.modelData.artist || "")
             visible: text !== ""
             MouseArea {
@@ -367,6 +370,7 @@ Item {
             color: albumArea.containsMouse ? Color.accent : root.metaColor
           font.pixelSize: 12
           font.underline: albumArea.containsMouse
+            textFormat: Text.PlainText
             text: String(row.modelData.album || "")
             visible: text !== ""
             MouseArea {
@@ -400,6 +404,7 @@ Item {
             color: genreArea.containsMouse ? Color.accent : root.metaColor
           font.pixelSize: 12
           font.underline: genreArea.containsMouse
+            textFormat: Text.PlainText
             text: String(row.modelData.genre || "")
             visible: text !== ""
             MouseArea {
@@ -526,6 +531,7 @@ Item {
             color: Color.accent
             font.pixelSize: 22
             font.bold: true
+            textFormat: Text.PlainText
             text: String(tile.modelData.title || "?").charAt(0).toUpperCase()
           }
 
@@ -558,6 +564,7 @@ Item {
           elide: Text.ElideRight
           color: tile.isCurrent ? Color.accent : root.titleColor
           font.pixelSize: 13
+          textFormat: Text.PlainText
           text: String(tile.modelData.title || "Untitled")
         }
 
@@ -568,6 +575,7 @@ Item {
           elide: Text.ElideRight
           color: root.metaColor
           font.pixelSize: 12
+          textFormat: Text.PlainText
           text: [tile.modelData.artist, tile.modelData.album, tile.modelData.genre]
             .filter(function(part) { return !!part }).join(" \u00B7 ")
         }
@@ -598,6 +606,7 @@ Item {
     visible: !root.tracks || root.tracks.length === 0
     color: root.quietColor
     font.pixelSize: 13
+    textFormat: Text.PlainText
     text: root.emptyText
   }
 }

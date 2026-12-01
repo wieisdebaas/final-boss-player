@@ -137,6 +137,7 @@ Item {
           color: Color.accent
           font.pixelSize: 42
           font.bold: true
+          textFormat: Text.PlainText
           text: root.selected ? String(root.selected.name || "?").charAt(0).toUpperCase() : ""
         }
       }
@@ -164,6 +165,7 @@ Item {
           color: Ink.title(Color.foreground, Color.background)
           font.pixelSize: 20
           font.bold: true
+          textFormat: Text.PlainText
           text: root.selected ? String(root.selected.name || "Unknown album") : ""
         }
         Text {
@@ -171,6 +173,7 @@ Item {
           elide: Text.ElideRight
           color: Ink.meta(Color.foreground, Color.background)
           font.pixelSize: 12
+          textFormat: Text.PlainText
           text: {
             if (!root.selected) return ""
             var artist = root.selected.album_artist ? String(root.selected.album_artist) : ""
@@ -199,6 +202,7 @@ Item {
       visible: root.errorText !== ""
       color: Color.urgent
       font.pixelSize: 12
+      textFormat: Text.PlainText
       text: root.errorText
     }
 

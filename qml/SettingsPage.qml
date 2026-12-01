@@ -233,6 +233,7 @@ Item {
           elide: Text.ElideMiddle
           color: Ink.title(Color.foreground, Color.background)
           font.pixelSize: 13
+          textFormat: Text.PlainText
           text: String(folderRow.modelData)
         }
         PillButton {
@@ -395,6 +396,7 @@ Item {
       wrapMode: Text.Wrap
       color: root.statusIsError ? Color.urgent : Ink.meta(Color.foreground, Color.background)
       font.pixelSize: 12
+      textFormat: Text.PlainText
       text: root.statusText
     }
 

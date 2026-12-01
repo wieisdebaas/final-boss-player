@@ -213,6 +213,7 @@ Item {
         wrapMode: Text.Wrap
         color: Ink.meta(Color.foreground, Color.background)
         font.pixelSize: 13
+        textFormat: Text.PlainText
         text: {
           if (confirm.failure !== "") return confirm.failure
           var title = confirm.track && confirm.track.title
@@ -283,6 +284,7 @@ Item {
     }
 
     contentItem: Text {
+      textFormat: Text.PlainText
       text: toast.message
       color: Ink.title(Color.foreground, Color.background)
       font.pixelSize: 13
