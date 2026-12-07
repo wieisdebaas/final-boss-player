@@ -19,7 +19,7 @@ Item {
   property bool showNumbers: true
   // Small album cover on each row. Tiles always show art.
   property bool covers: false
-  // Queue built when a row is played: "album", "artist", "library", "genre", or "search".
+  // Queue built when a row is played: "album", "artist", "library", "genre", "home", or "search".
   property string queueScope: "album"
   // Which footer jump this list answers: "albums", "artists", or "library".
   property string revealPage: ""

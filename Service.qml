@@ -152,13 +152,16 @@ Item {
   property int playingReveal: 0
   property string playingRevealPage: ""
 
-  // Open the list this queue was started from: album, artist, or library.
+  // Open the list this queue was started from: home, album, artist, genre, or library.
   function openPlayingContext() {
     if (!hasMedia || !track) return false
     var scope = playerState && playerState.scope ? String(playerState.scope) : "album"
     var opened = false
     var page = "albums"
-    if (scope === "library") {
+    if (scope === "home") {
+      page = "home"
+      opened = navigate("home")
+    } else if (scope === "library") {
       page = "library"
       opened = navigate("library")
     } else if (scope === "artist") {
@@ -276,7 +279,7 @@ Item {
     take(0)
   }
 
-  // scope is "album", "artist", "library", "genre", or "search".
+  // scope is "album", "artist", "library", "genre", "home", or "search".
   function play(trackId, scope, callback) {
     return request("play", {
       track_id: trackId,

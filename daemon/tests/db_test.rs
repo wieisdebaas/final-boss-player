@@ -607,6 +607,63 @@ fn play_queue_follows_album_artist_or_the_whole_library() {
 }
 
 #[test]
+fn home_queue_continues_through_just_added_tracks() {
+    let temp = tempdir().unwrap();
+    let path = temp.path().join("library.sqlite");
+    let db = Db::open(&path).unwrap();
+    let folder_id = db.upsert_folder("/music", None).unwrap();
+    let alpha_one = db
+        .upsert_track(&scoped(
+            folder_id,
+            "/music/a1.flac",
+            "Alpha One",
+            "Ada",
+            "Alpha",
+            1,
+        ))
+        .unwrap();
+    let alpha_two = db
+        .upsert_track(&scoped(
+            folder_id,
+            "/music/a2.flac",
+            "Alpha Two",
+            "Ada",
+            "Alpha",
+            2,
+        ))
+        .unwrap();
+    let beta = db
+        .upsert_track(&scoped(folder_id, "/music/b1.flac", "Beta", "Bea", "Beta", 1))
+        .unwrap();
+    drop(db);
+
+    let connection = Connection::open(&path).unwrap();
+    connection
+        .execute(
+            "UPDATE tracks SET added_at = ?1 WHERE id = ?2",
+            [10_i64, alpha_one],
+        )
+        .unwrap();
+    connection
+        .execute(
+            "UPDATE tracks SET added_at = ?1 WHERE id = ?2",
+            [20_i64, alpha_two],
+        )
+        .unwrap();
+    connection
+        .execute("UPDATE tracks SET added_at = ?1 WHERE id = ?2", [30_i64, beta])
+        .unwrap();
+    drop(connection);
+
+    let db = Db::open(&path).unwrap();
+    // Alpha Two is the last song on its album, and the middle of Just added.
+    assert_eq!(
+        titles(db.queue_for_scope(alpha_two, "home").unwrap()),
+        (vec!["Beta".into(), "Alpha Two".into(), "Alpha One".into()], 1)
+    );
+}
+
+#[test]
 fn genres_group_tracks_and_a_lookup_is_remembered() {
     let temp = tempdir().unwrap();
     let db = Db::open(temp.path().join("library.sqlite")).unwrap();

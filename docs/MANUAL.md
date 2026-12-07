@@ -68,8 +68,15 @@ journalctl --user -u finalbossd -f
 | Right click | Open full player |
 | Scroll | Previous / next track |
 | `Esc` | Close mini-player |
+| `Space` | Play / pause |
+| `Ctrl+Left` or `Ctrl+P` | Previous track |
+| `Ctrl+Right` or `Ctrl+N` | Next track |
+| `Shift+Left` / `Shift+Right` | Seek −5s / +5s |
+| `Ctrl+Up` / `Ctrl+Down` | Volume up / down |
+| `Ctrl+M` | Mute |
+| `Ctrl+S` | Toggle shuffle |
 
-The bar slot is the icon; hover it for the track name. The mini-player shows artwork, title, artist, progress, transport, shuffle, and volume. Click the speaker to mute, or drag the slider. Right-click the slider also mutes.
+The bar slot is the icon; hover it for the track name. The mini-player shows artwork, title, artist, progress, transport, shuffle, and volume. Click the speaker to mute, or drag the slider. Right-click the slider also mutes. While the mini-player is open it sits above other windows and takes those playback keys. Closing it returns the keyboard to whatever was focused before.
 
 ### Full player (panel)
 
@@ -91,7 +98,7 @@ The bottom bar always shows the current track and play / pause / seek / volume. 
 
 The same list is on **Settings**, under **Keyboard**.
 
-Playback works anywhere in the window:
+Playback works anywhere in the window, and the same playback keys work in the mini-player while it is open:
 
 | Key | Action |
 | --- | --- |

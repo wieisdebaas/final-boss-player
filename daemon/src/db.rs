@@ -552,6 +552,9 @@ impl Db {
         tracks
     }
 
+    /// How many tracks Home shows and plays. `HomePage.recentLimit` matches this.
+    pub const HOME_TRACK_LIMIT: u32 = 100;
+
     /// Newest additions first. Tracks that share a timestamp stay in insert
     /// order, latest row first.
     pub fn list_recent_tracks(&self, limit: u32, offset: u32) -> Result<Vec<Track>> {
@@ -1028,8 +1031,9 @@ impl Db {
     /// Play queue for `scope`.
     ///
     /// `"library"` is every track in library order. `"artist"` is every track
-    /// by the same artist. `"album"` (and any other value) is the track's
-    /// album, or just the track when it has no album.
+    /// by the same artist. `"genre"` is every track in that genre. `"home"` is
+    /// the Just added list, newest first. `"album"` (and any other value) is
+    /// the track's album, or just the track when it has no album.
     pub fn queue_for_scope(
         &self,
         track_id: i64,
@@ -1042,6 +1046,10 @@ impl Db {
             }
             "artist" => self.queue_for_artist(track_id),
             "genre" => self.queue_for_genre(track_id),
+            "home" => {
+                let tracks = self.list_recent_tracks(Self::HOME_TRACK_LIMIT, 0)?;
+                Ok(queue_index(tracks, track_id))
+            }
             _ => self.queue_for_track(track_id),
         }
     }

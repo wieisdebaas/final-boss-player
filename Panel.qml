@@ -378,61 +378,7 @@ Item {
 
       // Playback chords still fire while a text field is focused. Tab, Shift+Tab,
       // and Ctrl+C are handled on the catcher so the highlight can take focus back.
-      Shortcut {
-        sequence: "Space"
-        context: Qt.WindowShortcut
-        onActivated: if (root.service) root.service.toggle()
-      }
-      Shortcut {
-        sequence: "Ctrl+P"
-        context: Qt.WindowShortcut
-        onActivated: if (root.service) root.service.previous()
-      }
-      Shortcut {
-        sequence: "Ctrl+N"
-        context: Qt.WindowShortcut
-        onActivated: if (root.service) root.service.next()
-      }
-      Shortcut {
-        sequence: "Ctrl+Left"
-        context: Qt.WindowShortcut
-        onActivated: if (root.service) root.service.previous()
-      }
-      Shortcut {
-        sequence: "Ctrl+Right"
-        context: Qt.WindowShortcut
-        onActivated: if (root.service) root.service.next()
-      }
-      Shortcut {
-        sequence: "Shift+Left"
-        context: Qt.WindowShortcut
-        onActivated: if (root.service) root.service.seekBy(-5000)
-      }
-      Shortcut {
-        sequence: "Shift+Right"
-        context: Qt.WindowShortcut
-        onActivated: if (root.service) root.service.seekBy(5000)
-      }
-      Shortcut {
-        sequence: "Ctrl+Up"
-        context: Qt.WindowShortcut
-        onActivated: if (root.service) root.service.volumeBy(0.05)
-      }
-      Shortcut {
-        sequence: "Ctrl+Down"
-        context: Qt.WindowShortcut
-        onActivated: if (root.service) root.service.volumeBy(-0.05)
-      }
-      Shortcut {
-        sequence: "Ctrl+M"
-        context: Qt.WindowShortcut
-        onActivated: if (root.service) root.service.toggleMute()
-      }
-      Shortcut {
-        sequence: "Ctrl+S"
-        context: Qt.WindowShortcut
-        onActivated: if (root.service) root.service.toggleShuffle()
-      }
+      PlaybackShortcuts { player: root.service }
       Shortcut {
         sequence: "Ctrl+F"
         context: Qt.WindowShortcut

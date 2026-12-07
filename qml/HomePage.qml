@@ -15,6 +15,7 @@ Item {
   property var tracks: []
   property bool loading: false
   property string errorText: ""
+  // Matches daemon Db::HOME_TRACK_LIMIT.
   readonly property int recentLimit: 100
   readonly property var keyboardLists: [trackList]
   readonly property int revision: service ? service.libraryRevision : 0
@@ -97,6 +98,8 @@ Item {
     anchors.rightMargin: 4
     service: root.service
     tracks: root.tracks
+    queueScope: "home"
+    revealPage: "home"
     showNumbers: false
     covers: true
     emptyText: root.errorText !== "" ? root.errorText : "No tracks yet. Add a music folder in Settings."

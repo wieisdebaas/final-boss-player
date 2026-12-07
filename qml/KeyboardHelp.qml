@@ -55,6 +55,14 @@ Column {
     text: "Keyboard shortcuts"
   }
 
+  Text {
+    width: root.width
+    wrapMode: Text.Wrap
+    color: Ink.meta(Commons.Color.foreground, Commons.Color.background)
+    font.pixelSize: 12
+    text: "Volume, seek, previous, next, play, mute, and shuffle also work in the mini-player while it is open."
+  }
+
   Row {
     width: root.width
     spacing: root.columnGap

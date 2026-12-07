@@ -2,6 +2,7 @@ import QtQuick
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+import "qml"
 import "qml/ink.js" as Ink
 
 // Bar entry + mini-player popup. All state comes from Service.qml
@@ -14,6 +15,7 @@ import "qml/ink.js" as Ink
 //   right click  open the full player panel
 //   scroll       previous / next
 //   Esc          closes the popup
+//   while open   the same playback chords as the full player
 BarWidget {
   id: root
 
@@ -62,6 +64,37 @@ BarWidget {
   function open() { popupOpen = true }
   function togglePopup() { popupOpen = !popupOpen }
 
+  // The bar's pointer layer asks the widget for the click, then accepts it,
+  // so the icon's own mouse area never sees that press. The same function
+  // is what the mini-player overlay calls when the icon is clicked while
+  // the card is open.
+  property var registeredBar: null
+  function triggerPress(button) {
+    if (root.bar && root.bar.hideTooltip) root.bar.hideTooltip(root)
+    if (button === Qt.MiddleButton) {
+      if (root.player) root.player.toggle()
+    } else if (button === Qt.RightButton) {
+      root.openPanel()
+    } else {
+      root.togglePopup()
+    }
+  }
+
+  function syncClickRegistration() {
+    if (registeredBar && registeredBar.unregisterClickTarget)
+      registeredBar.unregisterClickTarget(root)
+    registeredBar = root.bar
+    if (registeredBar && registeredBar.registerClickTarget)
+      registeredBar.registerClickTarget(root)
+  }
+
+  onBarChanged: syncClickRegistration()
+  Component.onDestruction: {
+    if (registeredBar && registeredBar.unregisterClickTarget)
+      registeredBar.unregisterClickTarget(root)
+    if (bar && bar.hideTooltip) bar.hideTooltip(root)
+  }
+
   function syncTooltip() {
     if (!bar) return
     if (tooltipHovered && bar.showTooltip) bar.showTooltip(root, hoverLabel)
@@ -108,8 +141,10 @@ BarWidget {
     syncTooltip()
   }
   onHoverLabelChanged: syncTooltip()
-  Component.onCompleted: refreshArt()
-  Component.onDestruction: if (bar && bar.hideTooltip) bar.hideTooltip(root)
+  Component.onCompleted: {
+    syncClickRegistration()
+    refreshArt()
+  }
 
   Row {
     id: row
@@ -140,15 +175,7 @@ BarWidget {
     acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
     onEntered: root.syncTooltip()
     onExited: if (root.bar && root.bar.hideTooltip) root.bar.hideTooltip(root)
-    onClicked: function(mouse) {
-      if (mouse.button === Qt.MiddleButton) {
-        if (root.player) root.player.toggle()
-      } else if (mouse.button === Qt.RightButton) {
-        root.openPanel()
-      } else {
-        root.togglePopup()
-      }
-    }
+    onClicked: function(mouse) { root.triggerPress(mouse.button) }
     onWheel: function(wheel) {
       if (!root.player) return
       if (wheel.angleDelta.y > 0) root.player.previous()
@@ -156,12 +183,17 @@ BarWidget {
     }
   }
 
-  PopupCard {
+  // Layer-shell card, not an xdg popup. A popup only hears keys after a
+  // click lands on it, so the chords never worked when the panel was closed
+  // and this card was the player on top. This surface takes the keyboard
+  // as it opens.
+  KeyboardPanel {
     id: popup
     anchorItem: root
     bar: root.bar
     owner: root
     open: root.popupOpen
+    focusTarget: keys
     contentWidth: popup.fittedContentWidth(Style.space(320))
     contentHeight: popup.fittedContentHeight(column.implicitHeight)
 
@@ -170,6 +202,17 @@ BarWidget {
       anchors.fill: parent
       focus: true
       Keys.onEscapePressed: root.close()
+      Shortcut {
+        sequence: "Escape"
+        enabled: root.popupOpen
+        context: Qt.WindowShortcut
+        onActivated: root.close()
+      }
+
+      PlaybackShortcuts {
+        player: root.player
+        active: root.popupOpen
+      }
 
       Connections {
         target: root
