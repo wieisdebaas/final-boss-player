@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import qs.Commons
+import qs.Commons as Commons
 import "listkeys.js" as ListKeys
 import "ink.js" as Ink
 
@@ -32,9 +33,9 @@ Item {
   property bool keyboardFocused: false
   readonly property int keyboardCount: Array.isArray(items) ? items.length : 0
   readonly property int keyboardStride: tiled ? cellHeight : 52
-  readonly property color titleColor: Ink.title(Color.foreground, Color.background)
-  readonly property color metaColor: Ink.meta(Color.foreground, Color.background)
-  readonly property color quietColor: Ink.quiet(Color.foreground, Color.background)
+  readonly property color titleColor: Ink.title(Commons.Color.foreground, Commons.Color.background)
+  readonly property color metaColor: Ink.meta(Commons.Color.foreground, Commons.Color.background)
+  readonly property color quietColor: Ink.quiet(Commons.Color.foreground, Commons.Color.background)
 
   function publishKeyboard() {
     if (keyboardIndex >= keyboardCount)
@@ -112,7 +113,7 @@ Item {
       contentItem: Rectangle {
         implicitWidth: 6
         radius: 3
-        color: Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b,
+        color: Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b,
                        parent.hovered || parent.pressed ? 0.45 : 0.28)
       }
     }
@@ -135,7 +136,7 @@ Item {
       contentItem: Rectangle {
         implicitWidth: 6
         radius: 3
-        color: Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b,
+        color: Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b,
                        parent.hovered || parent.pressed ? 0.45 : 0.28)
       }
     }
@@ -154,11 +155,11 @@ Item {
       height: 52
       radius: 6
       border.width: row.keyboardHere ? 1 : 0
-      border.color: Color.accent
+      border.color: Commons.Color.accent
       color: row.keyboardHere
-        ? Qt.rgba(Color.accent.r, Color.accent.g, Color.accent.b, 0.2)
+        ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.2)
         : (rowArea.containsMouse
-          ? Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b, 0.08)
+          ? Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.08)
           : "transparent")
 
       property string artPath: ""
@@ -193,7 +194,7 @@ Item {
         height: 36
         radius: 4
         clip: true
-        color: Qt.rgba(Color.accent.r, Color.accent.g, Color.accent.b, 0.18)
+        color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.18)
 
         Image {
           anchors.fill: parent
@@ -209,7 +210,7 @@ Item {
         Text {
           anchors.centerIn: parent
           visible: row.artPath === ""
-          color: Color.accent
+          color: Commons.Color.accent
           font.pixelSize: 15
           font.bold: true
           textFormat: Text.PlainText
@@ -307,12 +308,12 @@ Item {
         anchors.margins: 6
         radius: 8
         color: tile.keyboardHere
-          ? Qt.rgba(Color.accent.r, Color.accent.g, Color.accent.b, 0.2)
+          ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.2)
           : (tileArea.containsMouse
-            ? Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b, 0.08)
+            ? Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.08)
             : "transparent")
         border.width: tile.keyboardHere ? 1 : 0
-        border.color: Color.accent
+        border.color: Commons.Color.accent
 
         Rectangle {
           id: cover
@@ -323,7 +324,7 @@ Item {
           height: width
           radius: 6
           clip: true
-          color: Qt.rgba(Color.accent.r, Color.accent.g, Color.accent.b, 0.18)
+          color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.18)
 
           Image {
             anchors.fill: parent
@@ -339,7 +340,7 @@ Item {
           Text {
             anchors.centerIn: parent
             visible: tile.artPath === ""
-            color: Color.accent
+            color: Commons.Color.accent
             font.pixelSize: 28
             font.bold: true
             textFormat: Text.PlainText

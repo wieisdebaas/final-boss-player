@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 import "ink.js" as Ink
 
 // Keyboard reference shown at the bottom of Settings.
@@ -48,7 +49,7 @@ Column {
 
   Text {
     width: root.width
-    color: Ink.title(Color.foreground, Color.background)
+    color: Ink.title(Commons.Color.foreground, Commons.Color.background)
     font.pixelSize: 14
     font.bold: true
     text: "Keyboard shortcuts"
@@ -89,7 +90,7 @@ Column {
         }
 
         Text {
-          color: Ink.title(Color.foreground, Color.background)
+          color: Ink.title(Commons.Color.foreground, Commons.Color.background)
           font.pixelSize: 13
           font.bold: true
           text: group.modelData.title
@@ -110,14 +111,14 @@ Column {
               width: Math.max(28, keyText.implicitWidth + 14)
               height: 24
               radius: 4
-              color: Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b, 0.08)
+              color: Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.08)
               border.width: 1
-              border.color: Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b, 0.2)
+              border.color: Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.2)
 
               Text {
                 id: keyText
                 anchors.centerIn: parent
-                color: Ink.title(Color.foreground, Color.background)
+                color: Ink.title(Commons.Color.foreground, Commons.Color.background)
                 font.pixelSize: 12
                 font.family: "monospace"
                 text: line.modelData.keys
@@ -132,7 +133,7 @@ Column {
                  : keyChip.height + 4
               width: group.inlineActions ? Math.max(0, parent.width - x) : parent.width
               wrapMode: Text.Wrap
-              color: Ink.title(Color.foreground, Color.background)
+              color: Ink.title(Commons.Color.foreground, Commons.Color.background)
               font.pixelSize: 13
               text: line.modelData.action
             }

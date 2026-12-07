@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import qs.Commons
+import qs.Commons as Commons
 import "ink.js" as Ink
 
 // Flat track list from the daemon's `query` RPC (kind "tracks").
@@ -50,14 +51,14 @@ Item {
     Text {
       Layout.fillWidth: true
       elide: Text.ElideRight
-      color: Ink.title(Color.foreground, Color.background)
+      color: Ink.title(Commons.Color.foreground, Commons.Color.background)
       font.pixelSize: 20
       font.bold: true
       text: "Library"
     }
 
     Text {
-      color: Ink.meta(Color.foreground, Color.background)
+      color: Ink.meta(Commons.Color.foreground, Commons.Color.background)
       font.pixelSize: 12
       text: root.loading ? "Loading\u2026" : root.tracks.length + " tracks"
     }
@@ -91,7 +92,7 @@ Item {
     anchors.top: list.verticalCenter
     anchors.topMargin: 24
     visible: !root.loading && root.tracks.length === 0 && root.errorText === ""
-    color: Ink.quiet(Color.foreground, Color.background)
+    color: Ink.quiet(Commons.Color.foreground, Commons.Color.background)
     font.pixelSize: 12
     text: "Add a music folder in Settings."
   }

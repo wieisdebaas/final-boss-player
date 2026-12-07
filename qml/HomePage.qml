@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import qs.Commons
+import qs.Commons as Commons
 import "ink.js" as Ink
 
 // Landing page: library stats and the most recently added tracks.
@@ -58,7 +59,7 @@ Item {
       Text {
         Layout.fillWidth: true
         elide: Text.ElideRight
-        color: Ink.title(Color.foreground, Color.background)
+        color: Ink.title(Commons.Color.foreground, Commons.Color.background)
         font.pixelSize: 20
         font.bold: true
         text: "Just added"
@@ -67,7 +68,7 @@ Item {
       Text {
         Layout.fillWidth: true
         elide: Text.ElideRight
-        color: root.errorText !== "" ? Color.urgent : Ink.meta(Color.foreground, Color.background)
+        color: root.errorText !== "" ? Commons.Color.urgent : Ink.meta(Commons.Color.foreground, Commons.Color.background)
         font.pixelSize: 12
         textFormat: Text.PlainText
         text: root.errorText !== "" ? root.errorText

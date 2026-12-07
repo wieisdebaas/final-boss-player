@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import qs.Commons
+import qs.Commons as Commons
 import "ink.js" as Ink
 
 // Debounced track search (query kind "search"). Ctrl+F focuses the field.
@@ -126,7 +127,7 @@ Item {
       Text {
         Layout.fillWidth: true
         elide: Text.ElideRight
-        color: Ink.title(Color.foreground, Color.background)
+        color: Ink.title(Commons.Color.foreground, Commons.Color.background)
         font.pixelSize: 20
         font.bold: true
         text: "Search"
@@ -141,9 +142,9 @@ Item {
       Layout.fillWidth: true
       implicitHeight: 36
       radius: 6
-      color: Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b, 0.08)
+      color: Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.08)
       border.width: input.activeFocus ? 1 : 0
-      border.color: Color.accent
+      border.color: Commons.Color.accent
 
       TextInput {
         id: input
@@ -151,9 +152,9 @@ Item {
         anchors.leftMargin: 12
         anchors.rightMargin: 12
         verticalAlignment: TextInput.AlignVCenter
-        color: Ink.title(Color.foreground, Color.background)
-        selectionColor: Color.accent
-        selectedTextColor: Color.background
+        color: Ink.title(Commons.Color.foreground, Commons.Color.background)
+        selectionColor: Commons.Color.accent
+        selectedTextColor: Commons.Color.background
         font.pixelSize: 13
         clip: true
         text: root.queryText
@@ -164,7 +165,7 @@ Item {
         Text {
           anchors.verticalCenter: parent.verticalCenter
           visible: input.text === ""
-          color: Ink.quiet(Color.foreground, Color.background)
+          color: Ink.quiet(Commons.Color.foreground, Commons.Color.background)
           font.pixelSize: 13
           text: "Tracks, artists, albums, genres \u2014 separate with commas"
         }
@@ -176,7 +177,7 @@ Item {
       spacing: 6
 
       Text {
-        color: Ink.meta(Color.foreground, Color.background)
+        color: Ink.meta(Commons.Color.foreground, Commons.Color.background)
         font.pixelSize: 12
         text: "Match"
       }
@@ -198,17 +199,17 @@ Item {
           height: 26
           radius: 13
           color: on
-            ? Qt.rgba(Color.accent.r, Color.accent.g, Color.accent.b, 0.22)
+            ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.22)
             : "transparent"
           border.width: 1
           border.color: on
-            ? Color.accent
-            : Ink.ring(Color.foreground, Color.background)
+            ? Commons.Color.accent
+            : Ink.ring(Commons.Color.foreground, Commons.Color.background)
           Text {
             id: matchLabel
             anchors.centerIn: parent
             text: matchChip.modelData.label
-            color: matchChip.on ? Color.accent : Ink.meta(Color.foreground, Color.background)
+            color: matchChip.on ? Commons.Color.accent : Ink.meta(Commons.Color.foreground, Commons.Color.background)
             font.pixelSize: 12
           }
           MouseArea {
@@ -222,7 +223,7 @@ Item {
       Item { Layout.fillWidth: true }
 
       Text {
-        color: Ink.meta(Color.foreground, Color.background)
+        color: Ink.meta(Commons.Color.foreground, Commons.Color.background)
         font.pixelSize: 12
         text: "Genre"
       }
@@ -241,7 +242,7 @@ Item {
           leftPadding: 10
           rightPadding: 18
           text: genreBox.displayText
-          color: Ink.title(Color.foreground, Color.background)
+          color: Ink.title(Commons.Color.foreground, Commons.Color.background)
           font.pixelSize: 12
           verticalAlignment: Text.AlignVCenter
           elide: Text.ElideRight
@@ -250,14 +251,14 @@ Item {
           x: genreBox.width - width - 8
           anchors.verticalCenter: parent.verticalCenter
           text: "\u25BE"
-          color: Ink.quiet(Color.foreground, Color.background)
+          color: Ink.quiet(Commons.Color.foreground, Commons.Color.background)
           font.pixelSize: 10
         }
         background: Rectangle {
           radius: 6
-          color: Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b, 0.08)
+          color: Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.08)
           border.width: genreBox.hovered || genreBox.pressed ? 1 : 0
-          border.color: Color.accent
+          border.color: Commons.Color.accent
         }
         delegate: ItemDelegate {
           required property var model
@@ -267,14 +268,14 @@ Item {
           highlighted: genreBox.highlightedIndex === index
           contentItem: Text {
             text: model.name
-            color: Ink.title(Color.foreground, Color.background)
+            color: Ink.title(Commons.Color.foreground, Commons.Color.background)
             font.pixelSize: 12
             verticalAlignment: Text.AlignVCenter
             leftPadding: 10
           }
           background: Rectangle {
             color: parent.highlighted
-              ? Qt.rgba(Color.accent.r, Color.accent.g, Color.accent.b, 0.22)
+              ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.22)
               : "transparent"
           }
         }
@@ -291,9 +292,9 @@ Item {
           }
           background: Rectangle {
             radius: 6
-            color: Qt.darker(Color.background, 1.2)
+            color: Qt.darker(Commons.Color.background, 1.2)
             border.width: 1
-            border.color: Color.accent
+            border.color: Commons.Color.accent
           }
         }
       }
@@ -316,7 +317,7 @@ Item {
     }
 
     Text {
-      color: root.errorText !== "" ? Color.urgent : Ink.meta(Color.foreground, Color.background)
+      color: root.errorText !== "" ? Commons.Color.urgent : Ink.meta(Commons.Color.foreground, Commons.Color.background)
       font.pixelSize: 12
       visible: root.errorText !== "" || root.loading || root.queryText.trim() !== ""
       textFormat: Text.PlainText

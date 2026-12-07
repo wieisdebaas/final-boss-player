@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import qs.Commons
+import qs.Commons as Commons
 import "ink.js" as Ink
 
 // List / tiles switch. Every page puts this at the right of its header.
@@ -28,9 +29,9 @@ Row {
       height: 28
       radius: 6
       color: button.on
-        ? Qt.rgba(Color.accent.r, Color.accent.g, Color.accent.b, 0.22)
+        ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.22)
         : (area.containsMouse
-          ? Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b, 0.08)
+          ? Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.08)
           : "transparent")
 
       Item {
@@ -38,9 +39,9 @@ Row {
         anchors.centerIn: parent
         width: 14
         height: 14
-        readonly property color ink: button.on ? Color.accent
-          : (area.containsMouse ? Ink.title(Color.foreground, Color.background)
-            : Ink.meta(Color.foreground, Color.background))
+        readonly property color ink: button.on ? Commons.Color.accent
+          : (area.containsMouse ? Ink.title(Commons.Color.foreground, Commons.Color.background)
+            : Ink.meta(Commons.Color.foreground, Commons.Color.background))
 
         Column {
           anchors.centerIn: parent

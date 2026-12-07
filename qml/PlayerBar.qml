@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "ink.js" as Ink
 
@@ -22,16 +23,16 @@ Rectangle {
     ? Math.max(0, Math.min(1, positionMs / durationMs)) : 0
   readonly property real volume: snapshot ? Math.max(0, Math.min(1, Number(snapshot.volume))) : 0
   readonly property var trackInfo: service ? service.track : null
-  readonly property color titleColor: Ink.title(Color.foreground, Color.background)
-  readonly property color metaColor: Ink.meta(Color.foreground, Color.background)
-  readonly property color quietColor: Ink.quiet(Color.foreground, Color.background)
+  readonly property color titleColor: Ink.title(Commons.Color.foreground, Commons.Color.background)
+  readonly property color metaColor: Ink.meta(Commons.Color.foreground, Commons.Color.background)
+  readonly property color quietColor: Ink.quiet(Commons.Color.foreground, Commons.Color.background)
   readonly property int albumId: trackInfo && trackInfo.album_id !== undefined && trackInfo.album_id !== null
     ? Number(trackInfo.album_id) : -1
   readonly property bool trackHasArt: !!trackInfo && trackInfo.has_art === true && albumId >= 0
 
   // Keep the footer height fixed; art fits inside this.
   implicitHeight: 72
-  color: Qt.darker(Color.background, 1.15)
+  color: Qt.darker(Commons.Color.background, 1.15)
 
   function formatTime(ms) {
     var total = Math.max(0, Math.floor(ms / 1000))
@@ -83,7 +84,7 @@ Rectangle {
     anchors.left: parent.left
     anchors.right: parent.right
     height: 1
-    color: Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b, 0.12)
+    color: Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.12)
   }
 
   Item {
@@ -115,7 +116,7 @@ Rectangle {
         height: 48
         radius: 4
         anchors.verticalCenter: parent.verticalCenter
-        color: Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b, 0.08)
+        color: Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.08)
         clip: true
 
       SizedImage {
@@ -145,7 +146,7 @@ Rectangle {
         width: parent.width
         elide: Text.ElideRight
         color: footerTitleArea.containsMouse && footerTitleArea.enabled
-          ? Color.accent : root.titleColor
+          ? Commons.Color.accent : root.titleColor
         font.pixelSize: 14
         font.bold: true
         font.underline: footerTitleArea.containsMouse && footerTitleArea.enabled
@@ -188,7 +189,7 @@ Rectangle {
           id: footerArtist
           elide: Text.ElideRight
           width: Math.min(implicitWidth, footerByline.pieceWidth)
-          color: footerArtistArea.containsMouse ? Color.accent : root.metaColor
+          color: footerArtistArea.containsMouse ? Commons.Color.accent : root.metaColor
           font.pixelSize: 12
           font.underline: footerArtistArea.containsMouse
           textFormat: Text.PlainText
@@ -214,7 +215,7 @@ Rectangle {
           id: footerAlbum
           elide: Text.ElideRight
           width: Math.min(implicitWidth, footerByline.pieceWidth)
-          color: footerAlbumArea.containsMouse ? Color.accent : root.metaColor
+          color: footerAlbumArea.containsMouse ? Commons.Color.accent : root.metaColor
           font.pixelSize: 12
           font.underline: footerAlbumArea.containsMouse
           textFormat: Text.PlainText
@@ -240,7 +241,7 @@ Rectangle {
           id: footerGenre
           elide: Text.ElideRight
           width: Math.min(implicitWidth, footerByline.pieceWidth)
-          color: footerGenreArea.containsMouse ? Color.accent : root.metaColor
+          color: footerGenreArea.containsMouse ? Commons.Color.accent : root.metaColor
           font.pixelSize: 12
           font.underline: footerGenreArea.containsMouse
           textFormat: Text.PlainText
@@ -318,12 +319,12 @@ Rectangle {
           height: 4
           radius: 2
           anchors.verticalCenter: parent.verticalCenter
-          color: Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b, 0.18)
+          color: Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.18)
           Rectangle {
             width: parent.width * root.progress
             height: parent.height
             radius: 2
-            color: Color.accent
+            color: Commons.Color.accent
           }
           MouseArea {
             anchors.fill: parent
@@ -374,12 +375,12 @@ Rectangle {
           anchors.verticalCenter: parent.verticalCenter
           height: track.height
           radius: 2
-          color: Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b, 0.18)
+          color: Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.18)
           Rectangle {
             width: parent.width * root.volume
             height: parent.height
             radius: 2
-            color: Color.accent
+            color: Commons.Color.accent
           }
           MouseArea {
             anchors.fill: parent

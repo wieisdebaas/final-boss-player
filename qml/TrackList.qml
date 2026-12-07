@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import qs.Commons
+import qs.Commons as Commons
 import "listkeys.js" as ListKeys
 import "ink.js" as Ink
 
@@ -61,9 +62,9 @@ Item {
   property bool keyboardFocused: false
   readonly property int keyboardCount: Array.isArray(tracks) ? tracks.length : 0
   readonly property int rowHeight: covers ? 52 : 44
-  readonly property color titleColor: Ink.title(Color.foreground, Color.background)
-  readonly property color metaColor: Ink.meta(Color.foreground, Color.background)
-  readonly property color quietColor: Ink.quiet(Color.foreground, Color.background)
+  readonly property color titleColor: Ink.title(Commons.Color.foreground, Commons.Color.background)
+  readonly property color metaColor: Ink.meta(Commons.Color.foreground, Commons.Color.background)
+  readonly property color quietColor: Ink.quiet(Commons.Color.foreground, Commons.Color.background)
   readonly property int keyboardStride: tiled ? cellHeight : rowHeight
 
   function publishKeyboard() {
@@ -179,7 +180,7 @@ Item {
       contentItem: Rectangle {
         implicitWidth: 6
         radius: 3
-        color: Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b,
+        color: Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b,
                        parent.hovered || parent.pressed ? 0.45 : 0.28)
       }
     }
@@ -223,11 +224,11 @@ Item {
     height: root.rowHeight
     radius: 6
     border.width: row.keyboardHere ? 1 : 0
-    border.color: Color.accent
+    border.color: Commons.Color.accent
     color: row.keyboardHere
-      ? Qt.rgba(Color.accent.r, Color.accent.g, Color.accent.b, 0.2)
+      ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.2)
       : (rowArea.containsMouse
-        ? Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b, 0.08)
+        ? Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.08)
         : "transparent")
 
     // Whole-row click plays the title. Artist, album, and genre only steal
@@ -258,7 +259,7 @@ Item {
         width: 28
         anchors.verticalCenter: parent.verticalCenter
         horizontalAlignment: Text.AlignRight
-        color: row.isCurrent ? Color.accent : root.metaColor
+        color: row.isCurrent ? Commons.Color.accent : root.metaColor
         font.pixelSize: 12
         text: row.isCurrent && root.service && root.service.playing
           ? "\u23F8"
@@ -277,7 +278,7 @@ Item {
         height: 36
         radius: 4
         clip: true
-        color: Qt.rgba(Color.accent.r, Color.accent.g, Color.accent.b, 0.18)
+        color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.18)
 
         Image {
           anchors.fill: parent
@@ -293,7 +294,7 @@ Item {
         Text {
           anchors.centerIn: parent
           visible: row.artPath === ""
-          color: Color.accent
+          color: Commons.Color.accent
           font.pixelSize: 15
           font.bold: true
           textFormat: Text.PlainText
@@ -309,7 +310,7 @@ Item {
         Text {
           width: parent.width
           elide: Text.ElideRight
-          color: row.isCurrent ? Color.accent : root.titleColor
+          color: row.isCurrent ? Commons.Color.accent : root.titleColor
           font.pixelSize: 13
           textFormat: Text.PlainText
           text: String(row.modelData.title || "Untitled")
@@ -333,7 +334,7 @@ Item {
             elide: Text.ElideRight
             maximumLineCount: 1
             width: Math.min(implicitWidth, byline.pieceWidth)
-            color: artistArea.containsMouse ? Color.accent : root.metaColor
+            color: artistArea.containsMouse ? Commons.Color.accent : root.metaColor
           font.pixelSize: 12
           font.underline: artistArea.containsMouse
             textFormat: Text.PlainText
@@ -367,7 +368,7 @@ Item {
             elide: Text.ElideRight
             maximumLineCount: 1
             width: Math.min(implicitWidth, byline.pieceWidth)
-            color: albumArea.containsMouse ? Color.accent : root.metaColor
+            color: albumArea.containsMouse ? Commons.Color.accent : root.metaColor
           font.pixelSize: 12
           font.underline: albumArea.containsMouse
             textFormat: Text.PlainText
@@ -401,7 +402,7 @@ Item {
             elide: Text.ElideRight
             maximumLineCount: 1
             width: Math.min(implicitWidth, byline.pieceWidth)
-            color: genreArea.containsMouse ? Color.accent : root.metaColor
+            color: genreArea.containsMouse ? Commons.Color.accent : root.metaColor
           font.pixelSize: 12
           font.underline: genreArea.containsMouse
             textFormat: Text.PlainText
@@ -452,7 +453,7 @@ Item {
       contentItem: Rectangle {
         implicitWidth: 6
         radius: 3
-        color: Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b,
+        color: Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b,
                        parent.hovered || parent.pressed ? 0.45 : 0.28)
       }
     }
@@ -496,12 +497,12 @@ Item {
         anchors.margins: 6
         radius: 8
         color: tile.keyboardHere
-          ? Qt.rgba(Color.accent.r, Color.accent.g, Color.accent.b, 0.2)
+          ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.2)
           : (tileArea.containsMouse
-            ? Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b, 0.08)
+            ? Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.08)
             : "transparent")
         border.width: tile.keyboardHere || tile.isCurrent ? 1 : 0
-        border.color: Color.accent
+        border.color: Commons.Color.accent
 
         Rectangle {
           id: cover
@@ -512,7 +513,7 @@ Item {
           height: width
           radius: 6
           clip: true
-          color: Qt.rgba(Color.accent.r, Color.accent.g, Color.accent.b, 0.18)
+          color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.18)
 
           Image {
             anchors.fill: parent
@@ -528,7 +529,7 @@ Item {
           Text {
             anchors.centerIn: parent
             visible: tile.artPath === ""
-            color: Color.accent
+            color: Commons.Color.accent
             font.pixelSize: 22
             font.bold: true
             textFormat: Text.PlainText
@@ -562,7 +563,7 @@ Item {
           anchors.leftMargin: 8
           anchors.rightMargin: 8
           elide: Text.ElideRight
-          color: tile.isCurrent ? Color.accent : root.titleColor
+          color: tile.isCurrent ? Commons.Color.accent : root.titleColor
           font.pixelSize: 13
           textFormat: Text.PlainText
           text: String(tile.modelData.title || "Untitled")

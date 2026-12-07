@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 
 // Text action. Filled pills are the accent actions; outlined pills are the rest.
 Rectangle {
@@ -20,17 +21,17 @@ Rectangle {
   radius: height / 2
   opacity: enabled ? 1 : 0.4
   border.width: filled ? 0 : 1
-  border.color: area.containsMouse ? Qt.lighter(Color.accent, 1.15) : Color.accent
+  border.color: area.containsMouse ? Qt.lighter(Commons.Color.accent, 1.15) : Commons.Color.accent
   color: {
     if (root.filled) {
-      if (area.pressed) return Qt.darker(Color.accent, 1.25)
-      if (area.containsMouse) return Qt.lighter(Color.accent, 1.12)
-      return Color.accent
+      if (area.pressed) return Qt.darker(Commons.Color.accent, 1.25)
+      if (area.containsMouse) return Qt.lighter(Commons.Color.accent, 1.12)
+      return Commons.Color.accent
     }
     if (area.pressed)
-      return Qt.rgba(Color.accent.r, Color.accent.g, Color.accent.b, 0.22)
+      return Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.22)
     if (area.containsMouse)
-      return Qt.rgba(Color.accent.r, Color.accent.g, Color.accent.b, 0.14)
+      return Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.14)
     return "transparent"
   }
 
@@ -43,7 +44,7 @@ Rectangle {
     anchors.fill: parent
     horizontalAlignment: Text.AlignHCenter
     verticalAlignment: Text.AlignVCenter
-    color: root.filled ? Color.background : Color.accent
+    color: root.filled ? Commons.Color.background : Commons.Color.accent
     font.pixelSize: 13
     font.bold: true
     text: root.label

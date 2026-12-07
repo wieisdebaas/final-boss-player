@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import Quickshell
 import qs.Commons
+import qs.Commons as Commons
 import "ink.js" as Ink
 
 // Music folders: add (starts a scan), remove, rescan.
@@ -93,7 +94,7 @@ Item {
       contentItem: Rectangle {
         implicitWidth: 6
         radius: 3
-        color: Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b,
+        color: Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b,
                        parent.hovered || parent.pressed ? 0.45 : 0.28)
       }
     }
@@ -113,7 +114,7 @@ Item {
         height: viewToggle.height
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
-        color: Ink.title(Color.foreground, Color.background)
+        color: Ink.title(Commons.Color.foreground, Commons.Color.background)
         font.pixelSize: 20
         font.bold: true
         text: "Settings"
@@ -125,7 +126,7 @@ Item {
     }
 
     Text {
-      color: Ink.meta(Color.foreground, Color.background)
+      color: Ink.meta(Commons.Color.foreground, Commons.Color.background)
       font.pixelSize: 12
       text: root.service && root.service.connected
         ? "Connected to finalbossd"
@@ -146,7 +147,7 @@ Item {
     }
 
     Text {
-      color: Ink.title(Color.foreground, Color.background)
+      color: Ink.title(Commons.Color.foreground, Commons.Color.background)
       font.pixelSize: 14
       font.bold: true
       text: "Playback"
@@ -159,7 +160,7 @@ Item {
         width: Math.max(0, parent.width - root.actionWidth - root.actionGap)
         anchors.verticalCenter: parent.verticalCenter
         wrapMode: Text.Wrap
-        color: Ink.quiet(Color.foreground, Color.background)
+        color: Ink.quiet(Commons.Color.foreground, Commons.Color.background)
         font.pixelSize: 12
         text: "Play each song at a similar loudness. The volume slider still sets the overall level."
       }
@@ -174,7 +175,7 @@ Item {
     }
 
     Text {
-      color: Ink.title(Color.foreground, Color.background)
+      color: Ink.title(Commons.Color.foreground, Commons.Color.background)
       font.pixelSize: 14
       font.bold: true
       text: "Music folders"
@@ -187,16 +188,16 @@ Item {
         width: Math.max(0, parent.width - root.actionWidth - root.actionGap)
         height: 34
         radius: 6
-        color: Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b, 0.08)
+        color: Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.08)
         border.width: pathInput.activeFocus ? 1 : 0
-        border.color: Color.accent
+        border.color: Commons.Color.accent
         TextInput {
           id: pathInput
           anchors.fill: parent
           anchors.leftMargin: 10
           anchors.rightMargin: 10
           verticalAlignment: TextInput.AlignVCenter
-          color: Ink.title(Color.foreground, Color.background)
+          color: Ink.title(Commons.Color.foreground, Commons.Color.background)
           font.pixelSize: 13
           clip: true
           selectByMouse: true
@@ -205,7 +206,7 @@ Item {
           Text {
             anchors.fill: parent
             verticalAlignment: Text.AlignVCenter
-            color: Ink.quiet(Color.foreground, Color.background)
+            color: Ink.quiet(Commons.Color.foreground, Commons.Color.background)
             font.pixelSize: 13
             visible: pathInput.text === "" && !pathInput.activeFocus
             text: "/path/to/Music"
@@ -231,7 +232,7 @@ Item {
           anchors.verticalCenter: parent.verticalCenter
           width: Math.max(0, parent.width - root.actionWidth - root.actionGap)
           elide: Text.ElideMiddle
-          color: Ink.title(Color.foreground, Color.background)
+          color: Ink.title(Commons.Color.foreground, Commons.Color.background)
           font.pixelSize: 13
           textFormat: Text.PlainText
           text: String(folderRow.modelData)
@@ -268,13 +269,13 @@ Item {
           anchors.verticalCenter: parent.verticalCenter
           radius: 3
           border.width: 1
-          border.color: Color.accent
-          color: root.service && root.service.updateMetadata ? Color.accent : "transparent"
+          border.color: Commons.Color.accent
+          color: root.service && root.service.updateMetadata ? Commons.Color.accent : "transparent"
           Text {
             anchors.centerIn: parent
             visible: !!(root.service && root.service.updateMetadata)
             text: "\u2713"
-            color: Color.background
+            color: Commons.Color.background
             font.pixelSize: 12
           }
         }
@@ -283,7 +284,7 @@ Item {
           anchors.left: metaBox.right
           anchors.leftMargin: 8
           anchors.verticalCenter: parent.verticalCenter
-          color: Ink.title(Color.foreground, Color.background)
+          color: Ink.title(Commons.Color.foreground, Commons.Color.background)
           font.pixelSize: 13
           text: "Update metadata while scanning"
         }
@@ -300,7 +301,7 @@ Item {
         width: Math.max(0, metadataRow.width - metadataToggle.width - metadataRow.spacing)
         anchors.verticalCenter: parent.verticalCenter
         wrapMode: Text.Wrap
-        color: Ink.quiet(Color.foreground, Color.background)
+        color: Ink.quiet(Commons.Color.foreground, Commons.Color.background)
         font.pixelSize: 12
         text: "Fill missing genre and album art from MusicBrainz, and write empty tags into your files."
       }
@@ -327,13 +328,13 @@ Item {
           anchors.verticalCenter: parent.verticalCenter
           radius: 3
           border.width: 1
-          border.color: Color.accent
-          color: root.service && root.service.forceOverwriteTags ? Color.accent : "transparent"
+          border.color: Commons.Color.accent
+          color: root.service && root.service.forceOverwriteTags ? Commons.Color.accent : "transparent"
           Text {
             anchors.centerIn: parent
             visible: !!(root.service && root.service.forceOverwriteTags)
             text: "\u2713"
-            color: Color.background
+            color: Commons.Color.background
             font.pixelSize: 12
           }
         }
@@ -342,7 +343,7 @@ Item {
           anchors.left: forceBox.right
           anchors.leftMargin: 8
           anchors.verticalCenter: parent.verticalCenter
-          color: Ink.title(Color.foreground, Color.background)
+          color: Ink.title(Commons.Color.foreground, Commons.Color.background)
           font.pixelSize: 13
           text: "Force overwrite tags"
         }
@@ -359,7 +360,7 @@ Item {
         width: Math.max(0, forceRow.width - forceToggle.width - forceRow.spacing)
         anchors.verticalCenter: parent.verticalCenter
         wrapMode: Text.Wrap
-        color: Ink.quiet(Color.foreground, Color.background)
+        color: Ink.quiet(Commons.Color.foreground, Commons.Color.background)
         font.pixelSize: 12
         text: "Replace existing genre and cover tags on disk with MusicBrainz results."
       }
@@ -373,7 +374,7 @@ Item {
         width: Math.max(0, rescanRow.width - root.actionWidth - root.actionGap)
         anchors.verticalCenter: parent.verticalCenter
         wrapMode: Text.Wrap
-        color: Ink.meta(Color.foreground, Color.background)
+        color: Ink.meta(Commons.Color.foreground, Commons.Color.background)
         font.pixelSize: 12
         text: root.metadataText !== ""
           ? root.scanText + "  \u00B7  " + root.metadataText
@@ -394,7 +395,7 @@ Item {
       visible: root.statusText !== ""
       width: Math.min(root.formWidth, parent.width)
       wrapMode: Text.Wrap
-      color: root.statusIsError ? Color.urgent : Ink.meta(Color.foreground, Color.background)
+      color: root.statusIsError ? Commons.Color.urgent : Ink.meta(Commons.Color.foreground, Commons.Color.background)
       font.pixelSize: 12
       textFormat: Text.PlainText
       text: root.statusText

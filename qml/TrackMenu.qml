@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import qs.Commons
+import qs.Commons as Commons
 import "ink.js" as Ink
 
 // Right-click menu for one track. Play, open its artist / album / genre,
@@ -100,7 +101,7 @@ Item {
 
     contentItem: Text {
       text: action.text
-      color: action.danger ? "#d35b52" : Ink.title(Color.foreground, Color.background)
+      color: action.danger ? "#d35b52" : Ink.title(Commons.Color.foreground, Commons.Color.background)
       font.pixelSize: 13
       verticalAlignment: Text.AlignVCenter
       elide: Text.ElideRight
@@ -108,7 +109,7 @@ Item {
 
     background: Rectangle {
       color: action.highlighted
-        ? Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b, 0.1)
+        ? Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.1)
         : "transparent"
     }
   }
@@ -120,10 +121,10 @@ Item {
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
     background: Rectangle {
-      color: Color.background
+      color: Commons.Color.background
       radius: 8
       border.width: 1
-      border.color: Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b, 0.18)
+      border.color: Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.18)
     }
 
     RowAction {
@@ -148,7 +149,7 @@ Item {
     MenuSeparator {
       contentItem: Rectangle {
         implicitHeight: 1
-        color: Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b, 0.15)
+        color: Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.15)
       }
     }
     RowAction {
@@ -164,7 +165,7 @@ Item {
     MenuSeparator {
       contentItem: Rectangle {
         implicitHeight: 1
-        color: Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b, 0.15)
+        color: Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.15)
       }
     }
     RowAction {
@@ -189,10 +190,10 @@ Item {
     property string failure: ""
 
     background: Rectangle {
-      color: Color.background
+      color: Commons.Color.background
       radius: 12
       border.width: 1
-      border.color: Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b, 0.18)
+      border.color: Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.18)
     }
 
     header: Item { height: 0 }
@@ -202,7 +203,7 @@ Item {
 
       Text {
         width: confirm.availableWidth
-        color: Ink.title(Color.foreground, Color.background)
+        color: Ink.title(Commons.Color.foreground, Commons.Color.background)
         font.pixelSize: 16
         font.bold: true
         text: confirm.failure !== "" ? "Could not delete" : "Delete from disk"
@@ -211,7 +212,7 @@ Item {
       Text {
         width: confirm.availableWidth
         wrapMode: Text.Wrap
-        color: Ink.meta(Color.foreground, Color.background)
+        color: Ink.meta(Commons.Color.foreground, Commons.Color.background)
         font.pixelSize: 13
         textFormat: Text.PlainText
         text: {
@@ -277,16 +278,16 @@ Item {
     y: parent ? parent.height - height - 24 : 0
 
     background: Rectangle {
-      color: Color.background
+      color: Commons.Color.background
       radius: 8
       border.width: 1
-      border.color: Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b, 0.2)
+      border.color: Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.2)
     }
 
     contentItem: Text {
       textFormat: Text.PlainText
       text: toast.message
-      color: Ink.title(Color.foreground, Color.background)
+      color: Ink.title(Commons.Color.foreground, Commons.Color.background)
       font.pixelSize: 13
     }
 

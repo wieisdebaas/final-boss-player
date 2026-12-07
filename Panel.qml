@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 import "qml"
@@ -323,7 +324,7 @@ Item {
     id: window
     visible: root.opened
     title: "Final Boss Player"
-    color: Color.background
+    color: Commons.Color.background
     implicitWidth: 900
     implicitHeight: 640
     minimumSize: Qt.size(640, 440)
@@ -464,7 +465,7 @@ Item {
           id: sidebar
           width: 180
           height: parent.height
-          color: Qt.darker(Color.background, 1.08)
+          color: Qt.darker(Commons.Color.background, 1.08)
 
           Column {
             anchors.fill: parent
@@ -486,7 +487,7 @@ Item {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
-                color: Color.accent
+                color: Commons.Color.accent
                 font.pixelSize: 20
                 font.bold: true
                 text: "Final Boss Player"
@@ -505,17 +506,17 @@ Item {
                 height: 36
                 radius: 6
                 border.width: keyHere ? 1 : 0
-                border.color: Color.accent
+                border.color: Commons.Color.accent
                 color: selected
-                  ? Qt.rgba(Color.accent.r, Color.accent.g, Color.accent.b, 0.18)
+                  ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.18)
                   : (itemArea.containsMouse
-                    ? Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b, 0.08)
+                    ? Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.08)
                     : "transparent")
                 Text {
                   anchors.verticalCenter: parent.verticalCenter
                   anchors.left: parent.left
                   anchors.leftMargin: 12
-                  color: item.selected ? Color.accent : Ink.title(Color.foreground, Color.background)
+                  color: item.selected ? Commons.Color.accent : Ink.title(Commons.Color.foreground, Commons.Color.background)
                   font.pixelSize: 13
                   text: item.modelData.label
                 }

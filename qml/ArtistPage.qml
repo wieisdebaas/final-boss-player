@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import qs.Commons
+import qs.Commons as Commons
 import "ink.js" as Ink
 
 // Artists list (query kind "artists"); selecting one shows that artist's
@@ -90,13 +91,13 @@ Item {
       Text {
         Layout.fillWidth: true
         elide: Text.ElideRight
-        color: Ink.title(Color.foreground, Color.background)
+        color: Ink.title(Commons.Color.foreground, Commons.Color.background)
         font.pixelSize: 20
         font.bold: true
         text: "Artists"
       }
       Text {
-        color: Ink.meta(Color.foreground, Color.background)
+        color: Ink.meta(Commons.Color.foreground, Commons.Color.background)
         font.pixelSize: 12
         text: root.loading ? "Loading\u2026" : root.artists.length + " artists"
       }
@@ -118,7 +119,7 @@ Item {
         Layout.alignment: Qt.AlignVCenter
         radius: 6
         clip: true
-        color: Qt.rgba(Color.accent.r, Color.accent.g, Color.accent.b, 0.18)
+        color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.18)
 
         Image {
           anchors.fill: parent
@@ -134,7 +135,7 @@ Item {
         Text {
           anchors.centerIn: parent
           visible: root.artPath === ""
-          color: Color.accent
+          color: Commons.Color.accent
           font.pixelSize: 42
           font.bold: true
           textFormat: Text.PlainText
@@ -148,7 +149,7 @@ Item {
         spacing: 4
 
         Text {
-          color: backArea.containsMouse ? Color.accent : Ink.meta(Color.foreground, Color.background)
+          color: backArea.containsMouse ? Commons.Color.accent : Ink.meta(Commons.Color.foreground, Commons.Color.background)
           font.pixelSize: 14
           text: "\u2190 Artists"
           MouseArea {
@@ -162,7 +163,7 @@ Item {
         Text {
           Layout.fillWidth: true
           elide: Text.ElideRight
-          color: Ink.title(Color.foreground, Color.background)
+          color: Ink.title(Commons.Color.foreground, Commons.Color.background)
           font.pixelSize: 20
           font.bold: true
           textFormat: Text.PlainText
@@ -170,7 +171,7 @@ Item {
         }
         Text {
           Layout.fillWidth: true
-          color: Ink.meta(Color.foreground, Color.background)
+          color: Ink.meta(Commons.Color.foreground, Commons.Color.background)
           font.pixelSize: 12
           text: root.loading ? "Loading\u2026" : root.tracks.length + " tracks"
         }
@@ -192,7 +193,7 @@ Item {
 
     Text {
       visible: root.errorText !== ""
-      color: Color.urgent
+      color: Commons.Color.urgent
       font.pixelSize: 12
       textFormat: Text.PlainText
       text: root.errorText
