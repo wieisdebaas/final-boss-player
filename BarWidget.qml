@@ -15,6 +15,7 @@ import "qml/ink.js" as Ink
 //   right click  open the full player panel
 //   scroll       previous / next
 //   Esc          closes the popup
+//   Ctrl+O       open the full player
 //   while open   the same playback chords as the full player
 BarWidget {
   id: root
@@ -207,6 +208,12 @@ BarWidget {
         enabled: root.popupOpen
         context: Qt.WindowShortcut
         onActivated: root.close()
+      }
+      Shortcut {
+        sequence: "Ctrl+O"
+        enabled: root.popupOpen
+        context: Qt.WindowShortcut
+        onActivated: root.openPanel()
       }
 
       PlaybackShortcuts {

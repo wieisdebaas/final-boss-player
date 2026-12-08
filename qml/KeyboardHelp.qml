@@ -60,7 +60,7 @@ Column {
     wrapMode: Text.Wrap
     color: Ink.meta(Commons.Color.foreground, Commons.Color.background)
     font.pixelSize: 12
-    text: "Volume, seek, previous, next, play, mute, and shuffle also work in the mini-player while it is open."
+    text: "Volume, seek, previous, next, play, mute, and shuffle also work in the mini-player while it is open. Ctrl+O opens the full player."
   }
 
   Row {

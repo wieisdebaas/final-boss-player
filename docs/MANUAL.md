@@ -68,6 +68,7 @@ journalctl --user -u finalbossd -f
 | Right click | Open full player |
 | Scroll | Previous / next track |
 | `Esc` | Close mini-player |
+| `Ctrl+O` | Open full player |
 | `Space` | Play / pause |
 | `Ctrl+Left` or `Ctrl+P` | Previous track |
 | `Ctrl+Right` or `Ctrl+N` | Next track |

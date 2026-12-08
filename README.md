@@ -1,7 +1,7 @@
 # Final Boss Player
 
 <p align="center">
-  <img src="preview.png" alt="Final Boss Player logo" width="220" />
+  <img src="preview.png" alt="Final Boss Player, with the library panel and the bar mini-player" width="720" />
 </p>
 
 <p align="center">
