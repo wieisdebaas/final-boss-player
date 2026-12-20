@@ -119,10 +119,33 @@ delete them yourself.
 - Full panel: Home, Search, Library, Artists, Albums, Settings
 - Persistent bottom player + bar mini-player
 - Shuffle, seek, volume, mute, MPRIS media keys
+- Cast to a Google Cast speaker or screen on the local network
 - Timed I/O so a stalled share does not freeze the shell
 - Omarchy theme colours
 
 See the [user manual](docs/MANUAL.md) for shortcuts and troubleshooting.
+
+## Cast
+
+Cast stays off until you save a port in Settings. After that, the Cast button
+sits after the volume control on the player bar and on the bar mini-player.
+Clearing the port hides the button. `Ctrl+R` opens the Cast menu, and `Ctrl+R`
+again closes it. Up and Down choose a device, and Enter selects it. The speaker fetches the current file from
+this computer on the saved port.
+
+Omarchy's firewall drops that download by default. Cast still connects, and the
+volume slider still works, but the song does not play. Copy the command shown
+under the Cast port in Settings and run it in an admin terminal. The player does
+not change the firewall.
+
+If the saved port is already taken, Cast stays off and this computer keeps
+playing. The player then says the Cast port is unavailable.
+
+Blocked attempts show up in the kernel log:
+
+```sh
+journalctl -k | grep "UFW BLOCK"
+```
 
 ## Dependencies
 

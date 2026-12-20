@@ -2,6 +2,9 @@
 #[path = "../src/art.rs"]
 mod art;
 #[allow(dead_code)]
+#[path = "../src/cast/mod.rs"]
+mod cast;
+#[allow(dead_code)]
 #[path = "../src/db.rs"]
 mod db;
 #[allow(dead_code)]

@@ -172,6 +172,10 @@ pub struct PlaybackUpdate {
     pub normalize: bool,
     pub update_metadata: bool,
     pub force_overwrite_tags: bool,
+    pub cast_status: String,
+    pub cast_device_id: String,
+    pub cast_device_name: String,
+    pub cast_port: Option<u16>,
 }
 
 impl PlaybackUpdate {
@@ -197,6 +201,10 @@ impl AppState {
         snapshot.normalize = update.normalize;
         snapshot.update_metadata = update.update_metadata;
         snapshot.force_overwrite_tags = update.force_overwrite_tags;
+        snapshot.cast_status = update.cast_status;
+        snapshot.cast_device_id = update.cast_device_id;
+        snapshot.cast_device_name = update.cast_device_name;
+        snapshot.cast_port = update.cast_port;
         // Playback must not clear a scan failure, but owns its own errors.
         if update.error_code.is_some() || snapshot.error_code.as_deref() != Some("scan_failed") {
             snapshot.error_code = update.error_code;
@@ -233,6 +241,26 @@ pub fn initial_player_state() -> PlayerState {
         update_metadata: false,
         force_overwrite_tags: false,
         metadata: None,
+        cast_status: "off".into(),
+        cast_device_id: String::new(),
+        cast_device_name: String::new(),
+        cast_devices: Vec::new(),
+        cast_looking: false,
+        cast_port: None,
+    }
+}
+
+impl AppState {
+    pub async fn set_cast_devices(
+        &self,
+        looking: bool,
+        devices: Vec<crate::protocol::CastDeviceInfo>,
+    ) {
+        let mut snapshot = self.current.write().await;
+        snapshot.cast_looking = looking;
+        snapshot.cast_devices = devices;
+        snapshot.generation += 1;
+        let _ = self.changes.send(snapshot.clone());
     }
 }
 

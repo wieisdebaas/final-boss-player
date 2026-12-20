@@ -24,6 +24,7 @@ Column {
         { keys: "Ctrl+Down", action: "Volume down" },
         { keys: "Ctrl+M", action: "Mute" },
         { keys: "Ctrl+S", action: "Toggle shuffle" },
+        { keys: "Ctrl+R", action: "Toggle Cast. Up / Down choose a device, Enter selects it" },
         { keys: "Ctrl+F", action: "Open Search and select the query" },
         { keys: "Ctrl+L", action: "List view" },
         { keys: "Ctrl+T", action: "Tiles view" },
@@ -60,7 +61,7 @@ Column {
     wrapMode: Text.Wrap
     color: Ink.meta(Commons.Color.foreground, Commons.Color.background)
     font.pixelSize: 12
-    text: "Volume, seek, previous, next, play, mute, and shuffle also work in the mini-player while it is open. Ctrl+O opens the full player."
+    text: "Volume, seek, previous, next, play, mute, shuffle, and Cast also work in the mini-player while it is open. Ctrl+O opens the full player."
   }
 
   Row {

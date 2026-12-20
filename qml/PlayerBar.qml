@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Controls
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -29,6 +30,38 @@ Rectangle {
   readonly property int albumId: trackInfo && trackInfo.album_id !== undefined && trackInfo.album_id !== null
     ? Number(trackInfo.album_id) : -1
   readonly property bool trackHasArt: !!trackInfo && trackInfo.has_art === true && albumId >= 0
+  readonly property bool castReady: !!(root.service && root.service.castReady)
+  readonly property bool castOpen: castPopup.opened
+
+  function openCast() {
+    if (!castReady) return
+    if (!(root.service && root.service.connected && root.service.hasMedia)) return
+    if (castPopup.opened) castPopup.close()
+    else castPopup.open()
+  }
+
+  function closeCast() {
+    castPopup.close()
+  }
+
+  function moveCast(dy) {
+    castMenu.move(dy)
+  }
+
+  function activateCast() {
+    castMenu.activate()
+  }
+
+  function placeCastMenu() {
+    var overlay = Overlay.overlay
+    if (!overlay) return
+    var corner = castButton.mapToItem(overlay, castButton.width, 0)
+    var top = castButton.mapToItem(overlay, 0, 0)
+    var w = castPopup.width > 0 ? castPopup.width : castPopup.implicitWidth
+    var h = castPopup.height > 0 ? castPopup.height : castPopup.implicitHeight
+    castPopup.x = Math.round(Math.max(8, Math.min(overlay.width - w - 8, corner.x - w)))
+    castPopup.y = Math.round(Math.max(8, top.y - h - 6))
+  }
 
   // Keep the footer height fixed; art fits inside this.
   implicitHeight: 72
@@ -66,6 +99,7 @@ Rectangle {
 
   onAlbumIdChanged: refreshArt()
   onTrackHasArtChanged: refreshArt()
+  onCastReadyChanged: if (!castReady) castPopup.close()
   Connections {
     target: root.service
     function onConnectedChanged() {
@@ -94,27 +128,36 @@ Rectangle {
     anchors.verticalCenter: parent.verticalCenter
     anchors.leftMargin: root.menuWidth + 20
     anchors.rightMargin: 16
-    height: Math.max(transport.implicitHeight, nowPlaying.height)
+    height: 56
 
     readonly property int volumeWidth: 100
+    readonly property int castWidth: root.castReady ? 36 : 0
     readonly property int gap: 16
-    readonly property int centerWidth: Math.max(
-      transportRow.implicitWidth,
-      Math.min(420, width - 2 * (volumeWidth + gap)))
+    readonly property int rightWidth: volumeWidth + (root.castReady ? 8 + castWidth : 0)
+    readonly property int leftMin: 168
+    readonly property int topRowHeight: 36
+    readonly property int bottomRowHeight: 16
+    readonly property int centerWidth: {
+      var side = Math.max(leftMin, rightWidth)
+      var centered = width - 2 * (side + gap)
+      return Math.max(transportRow.implicitWidth, centered)
+    }
+    readonly property bool compactMeta: nowPlaying.width < 220
 
     Item {
       id: nowPlaying
       anchors.left: parent.left
       anchors.right: transport.left
       anchors.rightMargin: zones.gap
-      anchors.verticalCenter: parent.verticalCenter
-      height: 48
+      anchors.top: parent.top
+      anchors.bottom: parent.bottom
 
       Rectangle {
         id: art
         width: 48
         height: 48
         radius: 4
+        anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
         color: Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.08)
         clip: true
@@ -135,15 +178,18 @@ Rectangle {
       }
     }
 
-    Column {
+    Item {
       anchors.left: art.right
       anchors.leftMargin: 10
       anchors.right: parent.right
-      anchors.verticalCenter: parent.verticalCenter
-      spacing: 2
+      anchors.top: parent.top
+      height: zones.topRowHeight
+
       Text {
         id: footerTitle
-        width: parent.width
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
         elide: Text.ElideRight
         color: footerTitleArea.containsMouse && footerTitleArea.enabled
           ? Commons.Color.accent : root.titleColor
@@ -161,11 +207,17 @@ Rectangle {
           onClicked: if (root.service) root.service.openPlayingContext()
         }
       }
-      Row {
+    }
+
+    Row {
         id: footerByline
-        width: parent.width
+        anchors.left: art.right
+        anchors.leftMargin: 10
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: zones.bottomRowHeight
         spacing: 0
-        visible: root.service && root.service.hasMedia
+        visible: root.service && root.service.hasMedia && root.service.errorMessage === ""
 
         readonly property string artistName: root.trackInfo && root.trackInfo.artist
           ? String(root.trackInfo.artist) : ""
@@ -188,6 +240,8 @@ Rectangle {
         Text {
           id: footerArtist
           elide: Text.ElideRight
+          height: footerByline.height
+          verticalAlignment: Text.AlignVCenter
           width: Math.min(implicitWidth, footerByline.pieceWidth)
           color: footerArtistArea.containsMouse ? Commons.Color.accent : root.metaColor
           font.pixelSize: 12
@@ -206,6 +260,8 @@ Rectangle {
         }
         Text {
           id: footerArtistSep
+          height: footerByline.height
+          verticalAlignment: Text.AlignVCenter
           color: root.metaColor
           font.pixelSize: 12
           text: " \u00B7 "
@@ -214,13 +270,15 @@ Rectangle {
         Text {
           id: footerAlbum
           elide: Text.ElideRight
+          height: footerByline.height
+          verticalAlignment: Text.AlignVCenter
           width: Math.min(implicitWidth, footerByline.pieceWidth)
           color: footerAlbumArea.containsMouse ? Commons.Color.accent : root.metaColor
           font.pixelSize: 12
           font.underline: footerAlbumArea.containsMouse
           textFormat: Text.PlainText
           text: footerByline.albumName
-          visible: text !== ""
+          visible: text !== "" && !zones.compactMeta
           MouseArea {
             id: footerAlbumArea
             anchors.fill: parent
@@ -232,6 +290,8 @@ Rectangle {
         }
         Text {
           id: footerAlbumSep
+          height: footerByline.height
+          verticalAlignment: Text.AlignVCenter
           color: root.metaColor
           font.pixelSize: 12
           text: " \u00B7 "
@@ -240,13 +300,15 @@ Rectangle {
         Text {
           id: footerGenre
           elide: Text.ElideRight
+          height: footerByline.height
+          verticalAlignment: Text.AlignVCenter
           width: Math.min(implicitWidth, footerByline.pieceWidth)
           color: footerGenreArea.containsMouse ? Commons.Color.accent : root.metaColor
           font.pixelSize: 12
           font.underline: footerGenreArea.containsMouse
           textFormat: Text.PlainText
           text: footerByline.genreName
-          visible: text !== ""
+          visible: text !== "" && !zones.compactMeta
           MouseArea {
             id: footerGenreArea
             anchors.fill: parent
@@ -257,19 +319,35 @@ Rectangle {
           }
         }
       }
+
+    Text {
+      anchors.left: art.right
+      anchors.leftMargin: 10
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
+      height: zones.bottomRowHeight
+      verticalAlignment: Text.AlignVCenter
+      visible: !!(root.service && root.service.errorMessage !== "")
+      elide: Text.ElideRight
+      color: Commons.Color.urgent
+      font.pixelSize: 12
+      textFormat: Text.PlainText
+      text: root.service ? root.service.errorMessage : ""
     }
   }
 
-    Column {
+    Item {
       id: transport
       width: zones.centerWidth
       anchors.horizontalCenter: parent.horizontalCenter
-      anchors.verticalCenter: parent.verticalCenter
-      spacing: 6
+      anchors.top: parent.top
+      anchors.bottom: parent.bottom
 
       Row {
         id: transportRow
         anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: parent.top
+        height: zones.topRowHeight
         spacing: 10
 
         Repeater {
@@ -305,17 +383,22 @@ Rectangle {
 
       Row {
         id: seekRow
-        width: parent.width
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: zones.bottomRowHeight
         spacing: 8
 
         Text {
+          id: positionLabel
+          anchors.verticalCenter: parent.verticalCenter
           color: root.metaColor
           font.pixelSize: 11
           text: root.formatTime(root.positionMs)
         }
         Rectangle {
           id: track
-          width: parent.width - 80
+          width: Math.max(24, seekRow.width - positionLabel.implicitWidth - durationLabel.implicitWidth - 16)
           height: 4
           radius: 2
           anchors.verticalCenter: parent.verticalCenter
@@ -338,6 +421,8 @@ Rectangle {
           }
         }
         Text {
+          id: durationLabel
+          anchors.verticalCenter: parent.verticalCenter
           color: root.metaColor
           font.pixelSize: 11
           text: root.formatTime(root.durationMs)
@@ -345,28 +430,95 @@ Rectangle {
       }
     }
 
-    Column {
-      width: zones.volumeWidth
+    Item {
+      id: rightColumn
+      width: zones.rightWidth
       anchors.right: parent.right
-      anchors.top: transport.top
-      spacing: 6
+      anchors.top: parent.top
+      anchors.bottom: parent.bottom
+    }
 
-      Item {
-        width: parent.width
-        height: transportRow.implicitHeight
+    Item {
+      id: castSlot
+      width: zones.castWidth
+      height: zones.topRowHeight
+      visible: root.castReady
+      anchors.right: rightColumn.right
+      anchors.top: rightColumn.top
 
-        IconButton {
-          id: volumeButton
-          anchors.horizontalCenter: parent.horizontalCenter
-          glyph: root.volumeGlyph()
-          enabled: !!(root.service && root.service.connected)
-          onClicked: if (root.service) root.service.toggleMute()
+      IconButton {
+        id: castButton
+        anchors.centerIn: parent
+        glyph: ""
+        active: !!(root.service && root.service.casting)
+        enabled: !!(root.service && root.service.connected && root.service.hasMedia)
+        tip: root.service && root.service.casting && root.service.castDeviceName !== ""
+          ? root.service.castDeviceName : "Cast"
+        onClicked: castPopup.open()
+
+        CastIcon {
+          anchors.centerIn: parent
+          width: 18
+          height: 18
+          color: castButton.glyphColor
         }
       }
+    }
 
-      Item {
-        width: parent.width
-        height: seekRow.implicitHeight
+    Popup {
+      id: castPopup
+      parent: Overlay.overlay
+      padding: 8
+      modal: true
+      closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+
+      background: Rectangle {
+        color: Commons.Color.background
+        radius: 8
+        border.width: 1
+        border.color: Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.18)
+      }
+
+      CastMenu {
+        id: castMenu
+        service: root.service
+        onChosen: castPopup.close()
+        onDismissed: castPopup.close()
+      }
+
+      onAboutToShow: root.placeCastMenu()
+      onOpened: {
+        if (root.service) root.service.setCastWatch(true)
+        castMenu.resetHighlight()
+        castMenu.forceActiveFocus()
+        root.placeCastMenu()
+        Qt.callLater(root.placeCastMenu)
+      }
+      onWidthChanged: if (opened) root.placeCastMenu()
+      onHeightChanged: if (opened) root.placeCastMenu()
+      onClosed: if (root.service) root.service.setCastWatch(false)
+    }
+
+    Item {
+      width: zones.volumeWidth
+      height: zones.topRowHeight
+      anchors.left: rightColumn.left
+      anchors.top: rightColumn.top
+
+      IconButton {
+        id: volumeButton
+        anchors.centerIn: parent
+        glyph: root.volumeGlyph()
+        enabled: !!(root.service && root.service.connected)
+        onClicked: if (root.service) root.service.toggleMute()
+      }
+    }
+
+    Item {
+      width: zones.volumeWidth
+      height: zones.bottomRowHeight
+      anchors.left: rightColumn.left
+      anchors.bottom: rightColumn.bottom
 
         Rectangle {
           id: volumeTrack
@@ -395,4 +547,3 @@ Rectangle {
       }
     }
   }
-}

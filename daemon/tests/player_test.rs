@@ -1,4 +1,7 @@
 #[allow(dead_code)]
+#[path = "../src/cast/mod.rs"]
+mod cast;
+#[allow(dead_code)]
 #[path = "../src/db.rs"]
 mod db;
 #[allow(dead_code)]
@@ -487,6 +490,59 @@ fn same_volume_switch_is_reported_and_remembered() {
 }
 
 #[test]
+fn saving_a_cast_port_is_remembered() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("settings.json");
+    let (mut first, _) = engine();
+    first.load_settings(&path);
+
+    first.set_cast_port("18001").unwrap();
+
+    assert_eq!(first.view().cast_port, Some(18001));
+    let saved = std::fs::read_to_string(&path).unwrap();
+    assert!(saved.contains("18001"));
+
+    let (mut restored, _) = engine();
+    restored.load_settings(&path);
+    assert_eq!(restored.view().cast_port, Some(18001));
+}
+
+#[test]
+fn an_invalid_cast_port_leaves_the_saved_port_alone() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("settings.json");
+    let (mut engine, _) = engine();
+    engine.load_settings(&path);
+    engine.set_cast_port("18001").unwrap();
+
+    let error = engine.set_cast_port("80").unwrap_err();
+
+    assert_eq!(
+        error.message,
+        "Cast port must be a whole number from 1024 to 65535"
+    );
+    assert_eq!(engine.view().cast_port, Some(18001));
+    let saved = std::fs::read_to_string(&path).unwrap();
+    assert!(saved.contains("18001"));
+    assert!(!saved.contains("\"cast_port\":80"));
+}
+
+#[test]
+fn an_empty_cast_port_turns_cast_off() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("settings.json");
+    let (mut engine, _) = engine();
+    engine.load_settings(&path);
+    engine.set_cast_port("18001").unwrap();
+
+    engine.set_cast_port("").unwrap();
+
+    assert_eq!(engine.view().cast_port, None);
+    let saved = std::fs::read_to_string(&path).unwrap();
+    assert!(!saved.contains("cast_port"));
+}
+
+#[test]
 fn metadata_switch_is_remembered_with_the_volume_switch() {
     let dir = tempdir().unwrap();
     let path = dir.path().join("settings.json");
@@ -661,9 +717,179 @@ fn rodio_open_of_a_stalled_file_maps_to_file_unavailable() {
     assert!(started.elapsed() < std::time::Duration::from_secs(3));
 
     // Release the stranded worker so the test process exits cleanly.
-    let _writer = std::fs::OpenOptions::new()
+    let _kept = std::fs::OpenOptions::new()
         .read(true)
         .write(true)
         .open(&fifo)
         .unwrap();
+}
+
+struct CastLog {
+    loads: Vec<String>,
+    volumes: Vec<f32>,
+    notices: std::collections::VecDeque<cast::CastNotice>,
+}
+
+struct FakeCast(Arc<Mutex<CastLog>>);
+
+impl cast::CastOutlet for FakeCast {
+    fn connect(&mut self, _device: &cast::CastDevice, media: &cast::Media) {
+        self.0.lock().unwrap().loads.push(media.token.clone());
+    }
+    fn load(&mut self, media: &cast::Media) {
+        self.0.lock().unwrap().loads.push(media.token.clone());
+    }
+    fn pause(&mut self) {}
+    fn resume(&mut self) {}
+    fn seek(&mut self, _position_ms: u64) {}
+    fn set_volume(&mut self, level: f32) {
+        self.0.lock().unwrap().volumes.push(level);
+    }
+    fn stop(&mut self) {}
+    fn poll(&mut self) -> cast::CastPoll {
+        let mut log = self.0.lock().unwrap();
+        cast::CastPoll {
+            notices: log.notices.drain(..).collect(),
+            devices: None,
+        }
+    }
+}
+
+fn cast_engine() -> (Engine, Arc<Mutex<Fake>>, Arc<Mutex<CastLog>>) {
+    let (mut engine, audio) = engine();
+    let log = Arc::new(Mutex::new(CastLog {
+        loads: Vec::new(),
+        volumes: Vec::new(),
+        notices: std::collections::VecDeque::new(),
+    }));
+    engine.set_cast(Box::new(FakeCast(log.clone())), None);
+    (engine, audio, log)
+}
+
+fn sample_device() -> cast::CastDevice {
+    cast::CastDevice {
+        id: "living-room".into(),
+        name: "Living room".into(),
+        host: "10.0.0.8".into(),
+        port: 8009,
+    }
+}
+
+#[test]
+fn casting_quiets_this_computer_and_restores_its_volume() {
+    let dir = tempdir().unwrap();
+    let (mut engine, audio, cast_log) = cast_engine();
+    engine.set_volume(0.4).unwrap();
+    engine.play_items(files(dir.path(), 1), 0).unwrap();
+    audio.lock().unwrap().position_ms = 12_000;
+
+    engine.cast_to(sample_device()).unwrap();
+
+    assert!(audio.lock().unwrap().stops >= 1);
+    assert_eq!(engine.view().cast_status, "connecting");
+    assert!((engine.view().volume - 0.4).abs() < 0.001);
+    assert!(engine.view().playing);
+
+    cast_log
+        .lock()
+        .unwrap()
+        .notices
+        .push_back(cast::CastNotice::Connected { volume: 0.25 });
+    engine.tick();
+    assert_eq!(engine.view().cast_status, "active");
+    assert!((engine.view().volume - 0.25).abs() < 0.001);
+
+    engine.set_volume(0.7).unwrap();
+    assert!((audio.lock().unwrap().volume - 0.4).abs() < 0.001);
+    assert_eq!(cast_log.lock().unwrap().volumes.last().copied(), Some(0.7));
+
+    engine.cast_home();
+
+    assert_eq!(engine.view().cast_status, "off");
+    assert!((engine.view().volume - 0.4).abs() < 0.001);
+    assert!((audio.lock().unwrap().volume - 0.4).abs() < 0.001);
+    assert!(engine.view().playing);
+    assert_eq!(audio.lock().unwrap().played.last().unwrap().1, 12_000);
+}
+
+#[test]
+fn a_lost_cast_device_resumes_here_and_shows_an_error() {
+    let dir = tempdir().unwrap();
+    let (mut engine, _, cast_log) = cast_engine();
+    engine.play_items(files(dir.path(), 1), 0).unwrap();
+    engine.cast_to(sample_device()).unwrap();
+    cast_log
+        .lock()
+        .unwrap()
+        .notices
+        .push_back(cast::CastNotice::Connected { volume: 0.5 });
+    engine.tick();
+    cast_log
+        .lock()
+        .unwrap()
+        .notices
+        .push_back(cast::CastNotice::Lost);
+    engine.tick();
+
+    assert_eq!(engine.view().cast_status, "off");
+    assert_eq!(
+        engine.view().error_message.as_deref(),
+        Some("The Cast device stopped responding")
+    );
+    assert!(engine.view().playing);
+}
+
+#[test]
+fn the_queue_keeps_moving_on_the_cast_device_until_it_ends() {
+    let dir = tempdir().unwrap();
+    let (mut engine, audio, cast_log) = cast_engine();
+    engine.play_items(files(dir.path(), 2), 0).unwrap();
+    engine.cast_to(sample_device()).unwrap();
+    let first = cast_log.lock().unwrap().loads[0].clone();
+    cast_log
+        .lock()
+        .unwrap()
+        .notices
+        .push_back(cast::CastNotice::Connected { volume: 0.5 });
+    engine.tick();
+    cast_log
+        .lock()
+        .unwrap()
+        .notices
+        .push_back(cast::CastNotice::Finished);
+    engine.tick();
+
+    let second = cast_log.lock().unwrap().loads.last().unwrap().clone();
+    assert_ne!(first, second);
+    assert_eq!(engine.view().cast_status, "active");
+    assert_eq!(engine.view().track.unwrap()["id"], 2);
+
+    cast_log
+        .lock()
+        .unwrap()
+        .notices
+        .push_back(cast::CastNotice::Finished);
+    engine.tick();
+
+    assert_eq!(engine.view().cast_status, "off");
+    assert!(!engine.view().playing);
+    assert_eq!(played_ids(&audio), vec!["1".to_string()]);
+}
+
+#[test]
+fn cast_without_a_saved_port_asks_for_settings_and_keeps_playing() {
+    let dir = tempdir().unwrap();
+    let (mut engine, fake) = engine();
+    engine.play_items(files(dir.path(), 1), 0).unwrap();
+
+    let error = engine.cast_to(sample_device()).unwrap_err();
+
+    assert_eq!(error.message, "Set a Cast port in Settings");
+    assert_eq!(
+        engine.view().error_message.as_deref(),
+        Some("Set a Cast port in Settings")
+    );
+    assert!(engine.view().playing);
+    assert_eq!(engine.view().cast_status, "off");
+    assert_eq!(fake.lock().unwrap().played.len(), 1);
 }

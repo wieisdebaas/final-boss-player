@@ -1,4 +1,5 @@
 pub mod art;
+pub mod cast;
 pub mod db;
 mod files;
 pub mod fingerprint;

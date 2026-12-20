@@ -279,6 +279,23 @@ Item {
       return
     }
     if (service && service.textEditing) return
+    if (playerBar.castOpen) {
+      if (key === Qt.Key_Up) {
+        playerBar.moveCast(-1)
+        event.accepted = true
+        return
+      }
+      if (key === Qt.Key_Down) {
+        playerBar.moveCast(1)
+        event.accepted = true
+        return
+      }
+      if (key === Qt.Key_Return || key === Qt.Key_Enter) {
+        playerBar.activateCast()
+        event.accepted = true
+        return
+      }
+    }
     // Ctrl+arrows are playback shortcuts. Accept them so the highlight stays.
     if (ctrl && (key === Qt.Key_Up || key === Qt.Key_Down
                  || key === Qt.Key_Left || key === Qt.Key_Right)) {
@@ -395,9 +412,18 @@ Item {
         onActivated: if (root.service) root.service.tiles = true
       }
       Shortcut {
+        sequence: "Ctrl+R"
+        context: Qt.WindowShortcut
+        enabled: !!(root.service && root.service.castReady && root.service.connected && root.service.hasMedia)
+        onActivated: playerBar.openCast()
+      }
+      Shortcut {
         sequence: "Escape"
         context: Qt.WindowShortcut
-        onActivated: root.requestClose()
+        onActivated: {
+          if (playerBar.castOpen) playerBar.closeCast()
+          else root.requestClose()
+        }
       }
 
       Row {

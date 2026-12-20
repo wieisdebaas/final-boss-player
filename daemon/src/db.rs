@@ -905,9 +905,9 @@ impl Db {
 
     /// Albums with a successful metadata lookup, for writing tags into files.
     pub fn albums_for_tag_backfill(&self) -> Result<Vec<TagBackfillAlbum>> {
-        let mut stored = self.connection.prepare(
-            "SELECT album_key, genre FROM metadata_lookups WHERE status = 'found'",
-        )?;
+        let mut stored = self
+            .connection
+            .prepare("SELECT album_key, genre FROM metadata_lookups WHERE status = 'found'")?;
         let found: Vec<(String, Option<String>)> = stored
             .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
             .collect::<Result<_>>()?;
@@ -948,13 +948,16 @@ impl Db {
                 .filter(|genre| !genre.is_empty())
             {
                 Some(genre) => Some(genre.to_owned()),
-                None => self.connection.query_row(
-                    "SELECT genre FROM tracks
+                None => self
+                    .connection
+                    .query_row(
+                        "SELECT genre FROM tracks
                      WHERE album_id = ?1 AND genre IS NOT NULL AND TRIM(genre) != ''
                      ORDER BY id LIMIT 1",
-                    [id],
-                    |row| row.get::<_, String>(0),
-                ).ok(),
+                        [id],
+                        |row| row.get::<_, String>(0),
+                    )
+                    .ok(),
             };
             let tracks = self.album_tracks(id)?;
             let paths = tracks.into_iter().map(|track| track.path).collect();

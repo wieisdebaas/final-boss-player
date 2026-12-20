@@ -633,7 +633,14 @@ fn home_queue_continues_through_just_added_tracks() {
         ))
         .unwrap();
     let beta = db
-        .upsert_track(&scoped(folder_id, "/music/b1.flac", "Beta", "Bea", "Beta", 1))
+        .upsert_track(&scoped(
+            folder_id,
+            "/music/b1.flac",
+            "Beta",
+            "Bea",
+            "Beta",
+            1,
+        ))
         .unwrap();
     drop(db);
 
@@ -651,7 +658,10 @@ fn home_queue_continues_through_just_added_tracks() {
         )
         .unwrap();
     connection
-        .execute("UPDATE tracks SET added_at = ?1 WHERE id = ?2", [30_i64, beta])
+        .execute(
+            "UPDATE tracks SET added_at = ?1 WHERE id = ?2",
+            [30_i64, beta],
+        )
         .unwrap();
     drop(connection);
 
@@ -659,7 +669,10 @@ fn home_queue_continues_through_just_added_tracks() {
     // Alpha Two is the last song on its album, and the middle of Just added.
     assert_eq!(
         titles(db.queue_for_scope(alpha_two, "home").unwrap()),
-        (vec!["Beta".into(), "Alpha Two".into(), "Alpha One".into()], 1)
+        (
+            vec!["Beta".into(), "Alpha Two".into(), "Alpha One".into()],
+            1
+        )
     );
 }
 

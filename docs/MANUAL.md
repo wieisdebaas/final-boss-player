@@ -76,8 +76,9 @@ journalctl --user -u finalbossd -f
 | `Ctrl+Up` / `Ctrl+Down` | Volume up / down |
 | `Ctrl+M` | Mute |
 | `Ctrl+S` | Toggle shuffle |
+| `Ctrl+R` | Toggle Cast. Up / Down choose a device, Enter selects it |
 
-The bar slot is the icon; hover it for the track name. The mini-player shows artwork, title, artist, progress, transport, shuffle, and volume. Click the speaker to mute, or drag the slider. Right-click the slider also mutes. While the mini-player is open it sits above other windows and takes those playback keys. Closing it returns the keyboard to whatever was focused before.
+The bar slot is the icon; hover it for the track name. The mini-player shows artwork, title, artist, progress, transport, shuffle, and volume. Click the progress bar to jump forward or back in the song. Click the speaker to mute, or drag the slider. Right-click the slider also mutes. While the mini-player is open it sits above other windows and takes those playback keys. Closing it returns the keyboard to whatever was focused before. Cast uses the same transport: next, previous, and seek move the song on the Cast device.
 
 ### Full player (panel)
 
@@ -91,7 +92,7 @@ Sidebar:
 | **Artists** | Browse by artist |
 | **Albums** | Browse by album |
 | **Genres** | Browse by genre, as a list or as tiles |
-| **Settings** | Folders, rescan, metadata lookup |
+| **Settings** | Folders, rescan, metadata lookup, Cast port |
 
 The bottom bar always shows the current track and play / pause / seek / volume. Click the **title**, or press `Ctrl+C`, to return to the list that queue came from — the album, the artist, the genre, or the library — scrolled to the playing song. That works from any page. The album name opens that album, the artist name opens that artist, and the genre name opens that genre. Closing the panel does **not** stop playback.
 
@@ -110,6 +111,7 @@ Playback works anywhere in the window, and the same playback keys work in the mi
 | `Ctrl+Up` / `Ctrl+Down` | Volume up / down |
 | `Ctrl+M` | Mute |
 | `Ctrl+S` | Toggle shuffle |
+| `Ctrl+R` | Toggle Cast. Up / Down choose a device, Enter selects it |
 | `Ctrl+F` | Jump to Search |
 | `Ctrl+L` | List view |
 | `Ctrl+T` | Tiles view |
@@ -175,6 +177,9 @@ Audio files are not copied into these locations. Genre and cover tags are writte
 | NAS hangs or errors | Remount the share; check `journalctl --user -u finalbossd`; open/stat timeouts are 5s |
 | Track won’t play | Check format (Opus/ALAC may fail); look for `file_unavailable` / `decode_failed` in state or logs |
 | Media keys do nothing | Confirm daemon is running; another player may own the keys |
+| Cast asks for a port | Save a Cast port in Settings. Cast stays off until a port is saved, and the Cast button stays hidden. |
+| Cast connects but the song does not play | The speaker downloads the file from this computer on the Cast port saved in Settings, and the firewall drops that by default. Copy the command shown under the port in Settings and run it in an admin terminal. |
+| Cast says the port is unavailable | Another program is already using the saved Cast port. Free that port, or save a different port in Settings. This computer keeps playing in the meantime. |
 
 Uninstall:
 

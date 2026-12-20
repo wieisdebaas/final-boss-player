@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Controls
 import qs.Commons
 import qs.Commons as Commons
 import "ink.js" as Ink
@@ -15,6 +16,13 @@ Item {
   property bool enabled: true
   property int diameter: 36
   property int glyphOffset: 0
+  property string tip: ""
+
+  readonly property color glyphColor: (root.primary || root.active)
+    ? Commons.Color.background
+    : (area.containsMouse
+      ? Commons.Color.accent
+      : Ink.title(Commons.Color.foreground, Commons.Color.background))
 
   signal clicked()
 
@@ -55,16 +63,19 @@ Item {
       anchors.leftMargin: root.glyphOffset
       horizontalAlignment: Text.AlignHCenter
       verticalAlignment: Text.AlignVCenter
-      color: (root.primary || root.active)
-        ? Commons.Color.background
-        : (area.containsMouse ? Commons.Color.accent : Ink.title(Commons.Color.foreground, Commons.Color.background))
+      color: root.glyphColor
       font.pixelSize: 14
       text: root.glyph
     }
   }
 
+  ToolTip.visible: root.tip !== "" && area.containsMouse
+  ToolTip.text: root.tip
+  ToolTip.delay: 300
+
   MouseArea {
     id: area
+    z: 1
     anchors.fill: parent
     hoverEnabled: true
     enabled: root.enabled

@@ -132,6 +132,7 @@ pub async fn run_with_paths(
         tokio::runtime::Handle::current(),
         persist_path,
         restore,
+        Some(art_dir.clone()),
     );
     let listener = bind(socket_path)?;
     crate::mpris::spawn(state.clone(), player.clone(), Some(art_dir.clone()));
@@ -258,6 +259,11 @@ async fn handle_client(stream: UnixStream, context: ServerContext) -> Result<()>
     let (reader, mut writer) = stream.into_split();
     let mut lines = BufReader::new(reader).lines();
     let mut changes = context.state.subscribe();
+    let watching = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let _release = CastWatchRelease {
+        player: context.player.clone(),
+        watching: watching.clone(),
+    };
 
     write_message(
         &mut writer,
@@ -274,7 +280,7 @@ async fn handle_client(stream: UnixStream, context: ServerContext) -> Result<()>
                 let Some(line) = line.context("could not read client message")? else {
                     return Ok(());
                 };
-                let response = dispatch(&line, &context).await;
+                let response = dispatch(&line, &context, &watching).await;
                 write_message(&mut writer, &response).await?;
             }
             changed = changes.recv() => {
@@ -313,7 +319,29 @@ pub(crate) async fn recover_after_lag(
     state.snapshot().await
 }
 
-async fn dispatch(line: &str, context: &ServerContext) -> ServerMessage {
+struct CastWatchRelease {
+    player: Option<crate::player::Player>,
+    watching: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl Drop for CastWatchRelease {
+    fn drop(&mut self) {
+        if self
+            .watching
+            .swap(false, std::sync::atomic::Ordering::SeqCst)
+        {
+            if let Some(player) = &self.player {
+                player.cast_watch(false);
+            }
+        }
+    }
+}
+
+async fn dispatch(
+    line: &str,
+    context: &ServerContext,
+    watching: &std::sync::Arc<std::sync::atomic::AtomicBool>,
+) -> ServerMessage {
     let raw: Value = match serde_json::from_str(line) {
         Ok(raw) => raw,
         Err(error) => return error_response(0, "invalid_request", error.to_string()),
@@ -351,6 +379,9 @@ async fn dispatch(line: &str, context: &ServerContext) -> ServerMessage {
                 | "play_genre"
                 | "delete_track"
                 | "reveal_track"
+                | "cast_watch"
+                | "cast_to"
+                | "set_cast_port"
         )
     ) {
         return error_response(id, "unknown_command", "command is not supported");
@@ -416,7 +447,52 @@ async fn dispatch(line: &str, context: &ServerContext) -> ServerMessage {
         }
         Command::DeleteTrack { track_id } => delete_track(request.id, context, track_id).await,
         Command::RevealTrack { track_id } => reveal_track(request.id, context, track_id).await,
+        Command::CastWatch { active } => cast_watch(request.id, context, active, watching).await,
+        Command::CastTo { device_id } => cast_to(request.id, context, device_id).await,
+        Command::SetCastPort { port } => set_cast_port(request.id, context, port).await,
     }
+}
+
+async fn set_cast_port(id: u64, context: &ServerContext, port: String) -> ServerMessage {
+    let Some(player) = &context.player else {
+        return error_response(id, "unavailable", "playback is not configured");
+    };
+    match player.set_cast_port(port).await {
+        Ok(()) => ok_response(id, None),
+        Err(error) => play_error_response(id, error),
+    }
+}
+
+async fn cast_watch(
+    id: u64,
+    context: &ServerContext,
+    active: bool,
+    watching: &std::sync::Arc<std::sync::atomic::AtomicBool>,
+) -> ServerMessage {
+    let Some(player) = &context.player else {
+        return error_response(id, "unavailable", "playback is not configured");
+    };
+    let was = watching.swap(active, std::sync::atomic::Ordering::SeqCst);
+    if was != active {
+        player.cast_watch(active);
+        if active {
+            player.report_cast_unavailable().await;
+        }
+    }
+    ok_response(id, None)
+}
+
+async fn cast_to(id: u64, context: &ServerContext, device_id: String) -> ServerMessage {
+    if device_id.is_empty() {
+        return playback(id, context, Cmd::CastHome).await;
+    }
+    let Some(player) = &context.player else {
+        return error_response(id, "unavailable", "playback is not configured");
+    };
+    let Some(device) = player.cast_device(&device_id) else {
+        return error_response(id, "not_found", "That Cast device is no longer available");
+    };
+    playback(id, context, Cmd::CastTo(device)).await
 }
 
 async fn query(
