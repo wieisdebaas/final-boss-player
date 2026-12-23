@@ -134,7 +134,7 @@ One highlight sits on the sidebar or on the page list. `Tab` and `Shift+Tab` swi
 
 ### Media keys
 
-While `finalbossd` is running, system media keys and tools that speak MPRIS control Final Boss (player name `finalboss`). Playback continues with the panel closed.
+While `finalbossd` is running, system media keys and tools that speak MPRIS control Final Boss Player. Playback continues with the panel closed. Omarchy’s audio panel lists the playback stream as **Final Boss Player**.
 
 ---
 

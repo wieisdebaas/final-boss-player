@@ -1,4 +1,5 @@
 pub mod art;
+pub mod audio_name;
 pub mod cast;
 pub mod db;
 mod files;
@@ -26,8 +27,16 @@ struct Args {
     print_paths: bool,
 }
 
-#[tokio::main]
-async fn main() -> Result<()> {
+fn main() -> Result<()> {
+    // PipeWire's ALSA plugin reads this when the playback stream opens.
+    audio_name::apply_to_process();
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?
+        .block_on(run())
+}
+
+async fn run() -> Result<()> {
     init_logging();
     let args = Args::parse();
     let paths = Paths::from_env()?;
