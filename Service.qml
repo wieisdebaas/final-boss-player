@@ -48,7 +48,13 @@ Item {
     folders: [],
     error_code: null,
     error_message: null,
-    generation: 0
+    generation: 0,
+    cast_status: "off",
+    cast_device_id: "",
+    cast_device_name: "",
+    cast_devices: [],
+    cast_looking: false,
+    cast_port: null
   })
 
   // Latest snapshot pushed by the daemon (emptyState while disconnected).
@@ -67,6 +73,20 @@ Item {
   readonly property bool scanning: !!(playerState.scan && playerState.scan.scanning)
   readonly property string errorMessage: playerState.error_message
     ? String(playerState.error_message) : ""
+  readonly property string castStatus: playerState.cast_status
+    ? String(playerState.cast_status) : "off"
+  readonly property string castDeviceId: playerState.cast_device_id
+    ? String(playerState.cast_device_id) : ""
+  readonly property string castDeviceName: playerState.cast_device_name
+    ? String(playerState.cast_device_name) : ""
+  readonly property bool casting: castStatus === "connecting" || castStatus === "active"
+  readonly property bool castLooking: playerState.cast_looking === true
+  readonly property var castDevices: playerState.cast_devices || []
+  readonly property var castPort: {
+    var port = Number(playerState.cast_port)
+    return port >= 1024 && port <= 65535 ? port : 0
+  }
+  readonly property bool castReady: castPort > 0
 
   // Bumped whenever a scan finishes so library views can re-query.
   property int libraryRevision: 0
@@ -371,6 +391,17 @@ Item {
   }
   function setForceOverwriteTags(enabled) {
     return request("set_force_overwrite_tags", { enabled: enabled === true }, null)
+  }
+  function setCastPort(port, callback) {
+    return request("set_cast_port", { port: String(port == null ? "" : port) }, callback)
+  }
+  function setCastWatch(active) {
+    if (!connected) return false
+    return request("cast_watch", { active: active === true }, null)
+  }
+  function castTo(id) {
+    if (!connected) return false
+    return request("cast_to", { device_id: String(id || "") }, null)
   }
 
   property int metadataLooked: -1

@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -47,6 +48,11 @@ BarWidget {
   readonly property real volume: player && player.playerState
     ? Math.max(0, Math.min(1, Number(player.playerState.volume) || 0)) : 0
   readonly property bool shuffleOn: !!player && player.shuffle === true
+  property bool castOpen: false
+  readonly property bool casting: !!player && player.casting
+  readonly property bool castReady: !!player && player.castReady
+  readonly property string castTip: casting && player.castDeviceName !== ""
+    ? player.castDeviceName : "Cast"
 
   readonly property string hoverLabel: {
     if (!hasMedia) return ""
@@ -138,9 +144,15 @@ BarWidget {
     else refreshArt()
   }
   onPopupOpenChanged: {
+    if (!popupOpen) castOpen = false
     if (popupOpen) refreshArt()
     syncTooltip()
   }
+  onCastOpenChanged: {
+    if (root.player) root.player.setCastWatch(castOpen)
+    if (root.castOpen) Qt.callLater(function() { miniCastMenu.forceActiveFocus() })
+  }
+  onCastReadyChanged: if (!castReady) castOpen = false
   onHoverLabelChanged: syncTooltip()
   Component.onCompleted: {
     syncClickRegistration()
@@ -202,18 +214,30 @@ BarWidget {
       id: keys
       anchors.fill: parent
       focus: true
-      Keys.onEscapePressed: root.close()
+      Keys.onEscapePressed: {
+        if (root.castOpen) root.castOpen = false
+        else root.close()
+      }
       Shortcut {
         sequence: "Escape"
         enabled: root.popupOpen
         context: Qt.WindowShortcut
-        onActivated: root.close()
+        onActivated: {
+          if (root.castOpen) root.castOpen = false
+          else root.close()
+        }
       }
       Shortcut {
         sequence: "Ctrl+O"
         enabled: root.popupOpen
         context: Qt.WindowShortcut
         onActivated: root.openPanel()
+      }
+      Shortcut {
+        sequence: "Ctrl+R"
+        enabled: root.popupOpen && root.castReady && root.connected && root.hasMedia
+        context: Qt.WindowShortcut
+        onActivated: root.castOpen = !root.castOpen
       }
 
       PlaybackShortcuts {
@@ -226,6 +250,12 @@ BarWidget {
         function onPopupOpenChanged() {
           if (root.popupOpen) Qt.callLater(function() { keys.forceActiveFocus() })
         }
+      }
+
+      MouseArea {
+        anchors.fill: parent
+        enabled: root.castOpen
+        onClicked: root.castOpen = false
       }
 
       Column {
@@ -287,12 +317,24 @@ BarWidget {
               color: Ink.meta(root.foreground, Commons.Color.background)
               font.family: root.bar ? root.bar.fontFamily : ""
               font.pixelSize: Style.font.bodySmall
-              text: root.artist
-            }
+            text: root.artist
           }
+
+          Text {
+            width: parent.width
+            visible: !!(root.player && root.player.errorMessage !== "")
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            color: Commons.Color.urgent
+            font.family: root.bar ? root.bar.fontFamily : ""
+            font.pixelSize: Style.font.bodySmall
+            text: root.player ? root.player.errorMessage : ""
+          }
+        }
         }
 
         Rectangle {
+          id: progressTrack
           width: parent.width
           height: 3
           radius: 1.5
@@ -303,6 +345,16 @@ BarWidget {
             height: parent.height
             radius: parent.radius
             color: Commons.Color.accent
+          }
+          MouseArea {
+            anchors.fill: parent
+            anchors.topMargin: -8
+            anchors.bottomMargin: -8
+            enabled: root.connected && root.durationMs > 0
+            cursorShape: Qt.PointingHandCursor
+            onClicked: function(mouse) {
+              if (root.player) root.player.seek(root.durationMs * mouse.x / progressTrack.width)
+            }
           }
         }
 
@@ -395,13 +447,45 @@ BarWidget {
             }
           }
 
+          Button {
+            id: castButton
+            visible: root.castReady
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            foreground: root.casting ? Commons.Color.accent : root.foreground
+            active: root.casting
+            horizontalPadding: Style.spacing.controlPaddingX
+            verticalPadding: Style.spacing.controlPaddingY
+            iconSize: Style.font.iconLarge
+            width: visible ? iconSize + horizontalPadding * 2 : 0
+            height: iconSize + verticalPadding * 2
+            enabled: root.connected && root.hasMedia
+            opacity: enabled ? 1.0 : 0.4
+            onClicked: root.castOpen = !root.castOpen
+
+            CastIcon {
+              anchors.centerIn: parent
+              width: castButton.iconSize
+              height: castButton.iconSize
+              color: castButton.active
+                ? Style.selectedStateColor(castButton.foreground, castButton.accent)
+                : castButton.foreground
+            }
+
+            HoverHandler { id: castHover }
+            ToolTip.visible: castHover.hovered
+            ToolTip.text: root.castTip
+            ToolTip.delay: 300
+          }
+
           PanelSlider {
             id: volumeSlider
             bar: root.bar
             anchors.left: volumeButton.right
-            anchors.right: parent.right
+            anchors.right: root.castReady ? castButton.left : parent.right
             anchors.verticalCenter: parent.verticalCenter
             anchors.leftMargin: Style.space(2)
+            anchors.rightMargin: Style.space(2)
             minimum: 0
             maximum: 1
             step: 0.05
@@ -414,6 +498,15 @@ BarWidget {
             onMoved: function(v) { if (root.player) root.player.setVolume(v) }
             onRightClicked: if (root.player) root.player.toggleMute()
           }
+        }
+
+        CastMenu {
+          id: miniCastMenu
+          width: parent.width
+          visible: root.castOpen
+          service: root.player
+          onChosen: root.castOpen = false
+          onDismissed: root.castOpen = false
         }
 
         Text {

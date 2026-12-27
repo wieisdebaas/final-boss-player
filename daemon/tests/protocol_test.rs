@@ -180,6 +180,40 @@ fn reveal_track_json_line_round_trips() {
 }
 
 #[test]
+fn cast_to_json_line_round_trips() {
+    let line = r#"{"v":1,"id":21,"cmd":"cast_to","device_id":"living-room"}"#;
+    let message = parse_client_message(line).unwrap();
+    assert_eq!(
+        message,
+        ClientMessage {
+            v: 1,
+            id: 21,
+            cmd: Command::CastTo {
+                device_id: "living-room".into(),
+            },
+        }
+    );
+    assert_eq!(serde_json::to_string(&message).unwrap(), line);
+}
+
+#[test]
+fn set_cast_port_json_line_round_trips() {
+    let line = r#"{"v":1,"id":22,"cmd":"set_cast_port","port":"18001"}"#;
+    let message = parse_client_message(line).unwrap();
+    assert_eq!(
+        message,
+        ClientMessage {
+            v: 1,
+            id: 22,
+            cmd: Command::SetCastPort {
+                port: "18001".into(),
+            },
+        }
+    );
+    assert_eq!(serde_json::to_string(&message).unwrap(), line);
+}
+
+#[test]
 fn unsupported_protocol_version_has_stable_error_code() {
     let error = parse_client_message(r#"{"v":2,"id":9,"cmd":"ping"}"#).unwrap_err();
 

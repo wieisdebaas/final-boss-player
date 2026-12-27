@@ -46,10 +46,16 @@ fn cover_source_round_trips_and_missing_is_none() {
 
     let bytes = b"fake-cover-bytes".to_vec();
     art::store_cover_source(&art_dir, 7, &bytes).unwrap();
-    assert_eq!(art::load_cover_source(&art_dir, 7).unwrap().as_deref(), Some(bytes.as_slice()));
+    assert_eq!(
+        art::load_cover_source(&art_dir, 7).unwrap().as_deref(),
+        Some(bytes.as_slice())
+    );
     // Second store keeps the first file.
     art::store_cover_source(&art_dir, 7, b"other").unwrap();
-    assert_eq!(art::load_cover_source(&art_dir, 7).unwrap().as_deref(), Some(bytes.as_slice()));
+    assert_eq!(
+        art::load_cover_source(&art_dir, 7).unwrap().as_deref(),
+        Some(bytes.as_slice())
+    );
 }
 
 #[test]

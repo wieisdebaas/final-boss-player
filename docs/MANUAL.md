@@ -76,8 +76,9 @@ journalctl --user -u finalbossd -f
 | `Ctrl+Up` / `Ctrl+Down` | Volume up / down |
 | `Ctrl+M` | Mute |
 | `Ctrl+S` | Toggle shuffle |
+| `Ctrl+R` | Toggle Cast. Up / Down choose a device, Enter selects it |
 
-The bar slot is the icon; hover it for the track name. The mini-player shows artwork, title, artist, progress, transport, shuffle, and volume. Click the speaker to mute, or drag the slider. Right-click the slider also mutes. While the mini-player is open it sits above other windows and takes those playback keys. Closing it returns the keyboard to whatever was focused before.
+The bar slot is the icon; hover it for the track name. The mini-player shows artwork, title, artist, progress, transport, shuffle, and volume. Click the progress bar to jump forward or back in the song. Click the speaker to mute, or drag the slider. Right-click the slider also mutes. While the mini-player is open it sits above other windows and takes those playback keys. Closing it returns the keyboard to whatever was focused before. Cast uses the same transport: next, previous, and seek move the song on the Cast device.
 
 ### Full player (panel)
 
@@ -91,7 +92,7 @@ Sidebar:
 | **Artists** | Browse by artist |
 | **Albums** | Browse by album |
 | **Genres** | Browse by genre, as a list or as tiles |
-| **Settings** | Folders, rescan, metadata lookup |
+| **Settings** | Folders, rescan, metadata lookup, Cast port |
 
 The bottom bar always shows the current track and play / pause / seek / volume. Click the **title**, or press `Ctrl+C`, to return to the list that queue came from — the album, the artist, the genre, or the library — scrolled to the playing song. That works from any page. The album name opens that album, the artist name opens that artist, and the genre name opens that genre. Closing the panel does **not** stop playback.
 
@@ -110,6 +111,7 @@ Playback works anywhere in the window, and the same playback keys work in the mi
 | `Ctrl+Up` / `Ctrl+Down` | Volume up / down |
 | `Ctrl+M` | Mute |
 | `Ctrl+S` | Toggle shuffle |
+| `Ctrl+R` | Toggle Cast. Up / Down choose a device, Enter selects it |
 | `Ctrl+F` | Jump to Search |
 | `Ctrl+L` | List view |
 | `Ctrl+T` | Tiles view |
@@ -132,7 +134,19 @@ One highlight sits on the sidebar or on the page list. `Tab` and `Shift+Tab` swi
 
 ### Media keys
 
-While `finalbossd` is running, system media keys and tools that speak MPRIS control Final Boss (player name `finalboss`). Playback continues with the panel closed.
+While `finalbossd` is running, system media keys and tools that speak MPRIS control Final Boss Player. Playback continues with the panel closed. Omarchy’s audio panel lists the playback stream as **Final Boss Player**.
+
+---
+
+## Cast
+
+Cast stays off until you save a port in Settings. The port is a whole number from 1024 to 65535. After that, the Cast button sits after the volume control on the player bar and on the bar mini-player. Clearing the port hides the button. Saving a new port, or clearing it, ends a session that is already playing on a Cast device.
+
+Play a song first. Then open Cast with the button, or with `Ctrl+R` while the panel or mini-player is open. Up and Down choose a row, and Enter selects it. **This computer** is always the first row; choosing it ends the session and plays here again.
+
+The Cast device and this computer need to be on the same local network. The device downloads the original file from this computer on the saved port. A device that cannot play that file returns playback here and shows an error. During a session this computer stays quiet. Play, pause, next, previous, seek, and the volume slider control the Cast device. **Same volume** levels songs on this computer; the Cast device gets the original file.
+
+After saving a port, copy the firewall command shown under the Cast port and run it in an admin terminal. The player does not change the firewall. That command allows downloads from `192.168.0.0/16`.
 
 ---
 
@@ -141,7 +155,8 @@ While `finalbossd` is running, system media keys and tools that speak MPRIS cont
 - **Add folder** — Settings → path → Add. Nested folders are scanned.
 - **Remove folder** — Settings → remove that path. Tracks for that root leave the index; files on disk are untouched.
 - **Rescan** — Settings → Rescan. Use a full rescan when a NAS has flaky timestamps or you renamed many files.
-- **Same volume** — Settings → Same volume. Quiet and loud files are leveled so the next song plays at a similar volume. The slider still sets how loud the player is overall.
+- **Same volume** — Settings → Same volume. Quiet and loud files are leveled so the next song plays at a similar volume. The slider still sets how loud the player is overall. This leveling applies on this computer. A Cast device gets the original file.
+- **Cast port** — Settings → Cast. Save a port from 1024 to 65535, then run the firewall command shown under the field. Clear the field and save to turn Cast off.
 - **Update metadata while scanning** — Settings checkbox, off by default. When it is on, a scan fills in missing genre and album art from MusicBrainz and writes empty genre/cover tags into the audio files so other apps (for example Symfonium) can see them. Files with no artist and album are identified with an AcoustID fingerprint. The first pass over a large library is slow on purpose (about one album per second).
 - **Force overwrite tags** — Shown under the metadata checkbox when that option is on. Replaces existing genre and cover tags on disk with MusicBrainz results.
 - **Offline share** — If a mount is missing, that folder shows as unavailable. Remount and rescan or wait for the next scan; the shell should stay responsive.
@@ -175,6 +190,10 @@ Audio files are not copied into these locations. Genre and cover tags are writte
 | NAS hangs or errors | Remount the share; check `journalctl --user -u finalbossd`; open/stat timeouts are 5s |
 | Track won’t play | Check format (Opus/ALAC may fail); look for `file_unavailable` / `decode_failed` in state or logs |
 | Media keys do nothing | Confirm daemon is running; another player may own the keys |
+| Cast asks for a port | Save a Cast port in Settings. The Cast button stays hidden until a port is saved. |
+| Cast connects but the song does not play | Run the firewall command shown under the Cast port in Settings. Blocked attempts: `journalctl -k \| grep "UFW BLOCK"` |
+| Cast says the port is unavailable | Another program is already using the saved Cast port. Free that port, or save a different one. |
+| This Cast device can't play this file | The original file was sent as-is. Play a format the device supports, or continue on this computer. |
 
 Uninstall:
 

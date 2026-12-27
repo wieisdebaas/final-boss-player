@@ -21,6 +21,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::sync::oneshot;
 
+use crate::cast::{
+    self, CastDevice, CastDevices, CastNotice, CastOutlet, Media, Session, SessionFault,
+    SliderTarget,
+};
 use crate::scan::TimedIo;
 use crate::state::{AppState, PlaybackUpdate};
 
@@ -465,6 +469,12 @@ pub struct Engine {
     track_gain: f32,
     gains: HashMap<String, f32>,
     settings_path: Option<PathBuf>,
+    /// Saved Cast file-server port. `None` keeps Cast off.
+    cast_port: Option<u16>,
+    cast: Session,
+    outlet: Option<Box<dyn CastOutlet>>,
+    cast_position_ms: u64,
+    art_dir: Option<PathBuf>,
 }
 
 impl Engine {
@@ -484,7 +494,17 @@ impl Engine {
             track_gain: 1.0,
             gains: HashMap::new(),
             settings_path: None,
+            cast_port: None,
+            cast: Session::new(1.0),
+            outlet: None,
+            cast_position_ms: 0,
+            art_dir: None,
         }
+    }
+
+    pub fn set_cast(&mut self, outlet: Box<dyn CastOutlet>, art_dir: Option<PathBuf>) {
+        self.outlet = Some(outlet);
+        self.art_dir = art_dir;
     }
 
     pub fn queue_scope(&self) -> &str {
@@ -514,18 +534,14 @@ impl Engine {
 
     pub fn view(&self) -> PlaybackUpdate {
         let current = self.queue.current();
-        let position_ms = if self.loaded {
-            self.backend.position_ms()
-        } else {
-            self.resume_ms
-        };
+        let position_ms = self.current_position();
         let duration_ms = current.map(|item| item.duration_ms).filter(|ms| *ms > 0);
         PlaybackUpdate {
             track: current.map(|item| item.meta.clone()),
             playing: self.playing,
             position_ms: duration_ms.map_or(position_ms, |duration| position_ms.min(duration)),
             duration_ms,
-            volume: self.volume,
+            volume: self.cast.slider_volume(),
             shuffle: self.queue.shuffle(),
             repeat: self.queue.repeat().as_str().into(),
             error_code: self.error.as_ref().map(|error| error.code.clone()),
@@ -534,6 +550,10 @@ impl Engine {
             normalize: self.normalize,
             update_metadata: self.update_metadata,
             force_overwrite_tags: self.force_overwrite_tags,
+            cast_status: self.cast.status_name().into(),
+            cast_device_id: self.cast.device_id().into(),
+            cast_device_name: self.cast.device_name().into(),
+            cast_port: self.cast_port,
         }
     }
 
@@ -556,6 +576,15 @@ impl Engine {
     }
 
     pub fn pause(&mut self) {
+        if self.cast.away() {
+            if self.playing {
+                self.playing = false;
+                if let Some(outlet) = self.outlet.as_mut() {
+                    outlet.pause();
+                }
+            }
+            return;
+        }
         if self.loaded && self.playing {
             self.resume_ms = self.backend.position_ms();
             self.backend.pause();
@@ -566,6 +595,12 @@ impl Engine {
     pub fn toggle(&mut self) -> Result<(), PlayError> {
         if self.playing {
             self.pause();
+            Ok(())
+        } else if self.cast.away() {
+            self.playing = true;
+            if let Some(outlet) = self.outlet.as_mut() {
+                outlet.resume();
+            }
             Ok(())
         } else if self.loaded {
             self.backend.resume();
@@ -606,6 +641,18 @@ impl Engine {
         self.loaded = false;
         self.playing = false;
         self.resume_ms = 0;
+        if self.cast.away() {
+            if self.queue.is_empty() {
+                self.stop_at_end();
+            } else if let Some(item) = self.queue.current().cloned() {
+                self.cast.rotate_token();
+                let media = self.media_for(&item, 0, false);
+                if let Some(outlet) = self.outlet.as_mut() {
+                    outlet.load(&media);
+                }
+                self.cast_position_ms = 0;
+            }
+        }
         Ok(())
     }
 
@@ -627,6 +674,14 @@ impl Engine {
         } else {
             position_ms
         };
+        if self.cast.away() {
+            self.cast_position_ms = position_ms;
+            self.resume_ms = position_ms;
+            if let Some(outlet) = self.outlet.as_mut() {
+                outlet.seek(position_ms);
+            }
+            return Ok(());
+        }
         if self.loaded {
             self.backend.seek(position_ms)?;
         }
@@ -641,15 +696,26 @@ impl Engine {
                 "volume must be a number",
             ));
         }
-        self.volume = level.clamp(0.0, 1.0);
-        self.backend.set_volume(self.output_volume());
+        match self.cast.set_slider(level) {
+            SliderTarget::Local(level) => {
+                self.volume = level;
+                self.backend.set_volume(self.output_volume());
+            }
+            SliderTarget::Device(level) => {
+                if let Some(outlet) = self.outlet.as_mut() {
+                    outlet.set_volume(level);
+                }
+            }
+        }
         Ok(())
     }
 
     pub fn set_normalize(&mut self, enabled: bool) {
         self.normalize = enabled;
         self.track_gain = self.current_track_gain();
-        self.backend.set_volume(self.output_volume());
+        if !self.cast.away() {
+            self.backend.set_volume(self.output_volume());
+        }
         self.save_settings();
     }
 
@@ -664,6 +730,28 @@ impl Engine {
     pub fn set_force_overwrite_tags(&mut self, enabled: bool) {
         self.force_overwrite_tags = enabled && self.update_metadata;
         self.save_settings();
+    }
+
+    /// Saves a Cast port, or clears it when `raw` is empty.
+    pub fn set_cast_port(&mut self, raw: &str) -> Result<(), PlayError> {
+        let next = parse_cast_port(raw)?;
+        if next != self.cast_port && self.cast.away() {
+            self.cast_home();
+        }
+        self.cast_port = next;
+        if self
+            .error
+            .as_ref()
+            .is_some_and(|error| error.code == "unavailable")
+        {
+            self.error = None;
+        }
+        self.save_settings();
+        Ok(())
+    }
+
+    pub fn replace_cast_outlet(&mut self, outlet: Option<Box<dyn CastOutlet>>) {
+        self.outlet = outlet;
     }
 
     /// Reads the saved Same volume and metadata switches. Missing files leave
@@ -681,11 +769,14 @@ impl Engine {
             update_metadata: bool,
             #[serde(default)]
             force_overwrite_tags: bool,
+            #[serde(default)]
+            cast_port: Option<u16>,
         }
         if let Ok(saved) = serde_json::from_slice::<Saved>(&bytes) {
             self.normalize = saved.normalize;
             self.update_metadata = saved.update_metadata;
             self.force_overwrite_tags = saved.force_overwrite_tags && saved.update_metadata;
+            self.cast_port = saved.cast_port.filter(|port| *port >= 1024);
         }
     }
 
@@ -693,11 +784,14 @@ impl Engine {
         let Some(path) = &self.settings_path else {
             return;
         };
-        let body = serde_json::json!({
+        let mut body = serde_json::json!({
             "normalize": self.normalize,
             "update_metadata": self.update_metadata,
             "force_overwrite_tags": self.force_overwrite_tags,
         });
+        if let Some(port) = self.cast_port {
+            body["cast_port"] = port.into();
+        }
         let Ok(bytes) = serde_json::to_vec(&body) else {
             return;
         };
@@ -755,9 +849,10 @@ impl Engine {
     }
 
     /// Call periodically: moves on when the current track has finished.
-    pub fn tick(&mut self) {
-        if !(self.loaded && self.playing && self.backend.finished()) {
-            return;
+    pub fn tick(&mut self) -> Option<CastDevices> {
+        let devices = self.poll_cast();
+        if self.cast.away() || !(self.loaded && self.playing && self.backend.finished()) {
+            return devices;
         }
         if self.queue.next(true).is_some() {
             // A failure here is already recorded in `self.error`.
@@ -765,13 +860,191 @@ impl Engine {
         } else {
             self.stop_at_end();
         }
+        devices
     }
 
     fn stop_at_end(&mut self) {
+        self.playing = false;
         self.backend.stop();
         self.loaded = false;
-        self.playing = false;
         self.resume_ms = 0;
+        self.cast_position_ms = 0;
+        if self.cast.away() {
+            if let Some(outlet) = self.outlet.as_mut() {
+                outlet.stop();
+            }
+            let ended = self.cast.finish(None);
+            self.volume = ended.volume;
+            self.backend.set_volume(self.output_volume());
+        }
+    }
+
+    /// Reads Cast notices and a fresh device list, if the worker has one.
+    pub fn poll_cast(&mut self) -> Option<CastDevices> {
+        let polled = self.outlet.as_mut().map(|outlet| outlet.poll())?;
+        for notice in polled.notices {
+            self.on_notice(notice);
+        }
+        polled.devices
+    }
+
+    pub fn note_cast_unavailable(&mut self) {
+        self.error = Some(self.cast_unavailable_error());
+    }
+
+    fn cast_unavailable_error(&self) -> PlayError {
+        match self.cast_port {
+            Some(port) => PlayError::new(
+                "unavailable",
+                format!("Cast port {port} is unavailable"),
+            ),
+            None => PlayError::new("unavailable", "Set a Cast port in Settings"),
+        }
+    }
+
+    pub fn cast_to(&mut self, device: CastDevice) -> Result<(), PlayError> {
+        if self.outlet.is_none() {
+            let error = self.cast_unavailable_error();
+            self.error = Some(error.clone());
+            return Err(error);
+        }
+        let Some(item) = self.queue.current().cloned() else {
+            return Err(PlayError::new("not_found", "nothing to play"));
+        };
+        let position = self.current_position();
+        let playing = self.playing;
+        self.backend.stop();
+        self.loaded = false;
+        self.cast_position_ms = position;
+        self.resume_ms = position;
+        self.error = None;
+        self.cast.begin(device.clone(), self.volume);
+        let media = self.media_for(&item, position, playing);
+        if let Some(outlet) = self.outlet.as_mut() {
+            outlet.connect(&device, &media);
+        }
+        Ok(())
+    }
+
+    pub fn cast_home(&mut self) {
+        if self.cast.away() {
+            self.return_home(None);
+        }
+    }
+
+    fn current_position(&self) -> u64 {
+        if self.cast.away() {
+            self.cast_position_ms
+        } else if self.loaded {
+            self.backend.position_ms()
+        } else {
+            self.resume_ms
+        }
+    }
+
+    fn on_notice(&mut self, notice: CastNotice) {
+        if !self.cast.away() {
+            return;
+        }
+        match notice {
+            CastNotice::Connected { volume } => {
+                let adopted = self.cast.connected(volume);
+                if adopted.push {
+                    if let Some(outlet) = self.outlet.as_mut() {
+                        outlet.set_volume(adopted.level);
+                    }
+                }
+            }
+            CastNotice::Status {
+                position_ms,
+                playing,
+            } => {
+                if self.cast.active() {
+                    self.cast_position_ms = position_ms;
+                    self.playing = playing;
+                }
+            }
+            CastNotice::Finished => {
+                if self.queue.next(true).is_some() {
+                    let _ = self.start_cast(0);
+                } else {
+                    self.stop_at_end();
+                }
+            }
+            CastNotice::Rejected => self.return_home(Some(SessionFault::Rejected)),
+            CastNotice::Unreachable => self.return_home(Some(SessionFault::Unreachable)),
+            CastNotice::Lost => self.return_home(Some(SessionFault::Lost)),
+        }
+    }
+
+    fn return_home(&mut self, fault: Option<SessionFault>) {
+        let position = self.cast_position_ms;
+        let playing = self.playing;
+        if let Some(outlet) = self.outlet.as_mut() {
+            outlet.stop();
+        }
+        let ended = self.cast.finish(fault);
+        self.volume = ended.volume;
+        let cast_error = ended
+            .fault
+            .map(|fault| PlayError::new(fault.code(), fault.message()));
+        if playing && self.queue.current().is_some() {
+            match self.start_current(position, Direction::Forward, false) {
+                Ok(()) => self.error = cast_error,
+                Err(_) if cast_error.is_some() => self.error = cast_error,
+                Err(_) => {}
+            }
+        } else {
+            self.backend.stop();
+            self.backend.set_volume(self.output_volume());
+            self.loaded = false;
+            self.playing = false;
+            self.resume_ms = position;
+            if cast_error.is_some() {
+                self.error = cast_error;
+            }
+        }
+    }
+
+    fn start_cast(&mut self, start_ms: u64) -> Result<(), PlayError> {
+        let Some(item) = self.queue.current().cloned() else {
+            return Err(PlayError::new("not_found", "nothing to play"));
+        };
+        self.track_gain = if self.normalize {
+            self.gain_for(&item.path)
+        } else {
+            1.0
+        };
+        self.cast.rotate_token();
+        let media = self.media_for(&item, start_ms, true);
+        if let Some(outlet) = self.outlet.as_mut() {
+            outlet.load(&media);
+        }
+        self.playing = true;
+        self.loaded = false;
+        self.cast_position_ms = start_ms;
+        self.resume_ms = start_ms;
+        self.error = None;
+        Ok(())
+    }
+
+    fn media_for(&self, item: &QueueItem, position_ms: u64, playing: bool) -> Media {
+        let cover = self
+            .art_dir
+            .as_ref()
+            .and_then(|dir| cast::cover_file(dir, &item.meta));
+        Media {
+            token: self.cast.token().to_string(),
+            path: item.path.clone(),
+            content_type: cast::content_type(&item.path).to_string(),
+            position_ms,
+            playing,
+            title: json_text(&item.meta, "title"),
+            artist: json_text(&item.meta, "artist"),
+            album: json_text(&item.meta, "album"),
+            cover,
+            duration_ms: item.duration_ms,
+        }
     }
 
     /// Starts the selected track. With `skip_missing`, unavailable files are
@@ -782,6 +1055,9 @@ impl Engine {
         direction: Direction,
         skip_missing: bool,
     ) -> Result<(), PlayError> {
+        if self.cast.away() {
+            return self.start_cast(start_ms);
+        }
         let mut start_ms = start_ms;
         let mut failure = None;
         for _ in 0..self.queue.len() {
@@ -868,6 +1144,38 @@ pub fn load_playback(path: &Path) -> Option<SavedPlayback> {
     serde_json::from_slice(&fs::read(path).ok()?).ok()
 }
 
+/// Empty clears the port. Otherwise the value must be a whole number from 1024 to 65535.
+pub fn parse_cast_port(raw: &str) -> Result<Option<u16>, PlayError> {
+    let raw = raw.trim();
+    if raw.is_empty() {
+        return Ok(None);
+    }
+    let port: u16 = raw.parse().map_err(|_| {
+        PlayError::new(
+            "invalid_argument",
+            "Cast port must be a whole number from 1024 to 65535",
+        )
+    })?;
+    if port < 1024 {
+        return Err(PlayError::new(
+            "invalid_argument",
+            "Cast port must be a whole number from 1024 to 65535",
+        ));
+    }
+    Ok(Some(port))
+}
+
+/// Saved Cast port, when settings name one the daemon can bind.
+pub fn saved_cast_port(path: &Path) -> Option<u16> {
+    #[derive(Deserialize)]
+    struct Saved {
+        #[serde(default)]
+        cast_port: Option<u16>,
+    }
+    let saved: Saved = serde_json::from_slice(&fs::read(path).ok()?).ok()?;
+    saved.cast_port.filter(|port| *port >= 1024)
+}
+
 // ------------------------------------------------------------------ player
 
 #[derive(Debug, Clone, PartialEq)]
@@ -888,9 +1196,13 @@ pub enum Cmd {
     SetNormalize(bool),
     SetUpdateMetadata(bool),
     SetForceOverwriteTags(bool),
+    SetCastPort(String),
     DropTrack {
         track_id: i64,
     },
+    CastTo(CastDevice),
+    CastHome,
+    CastUnavailable,
 }
 
 pub struct Restore {
@@ -902,12 +1214,24 @@ pub struct Restore {
 
 enum Request {
     Cmd(Cmd, oneshot::Sender<Result<(), PlayError>>),
+    ReplaceCast(
+        Option<Box<dyn CastOutlet>>,
+        oneshot::Sender<()>,
+    ),
+}
+
+#[derive(Default)]
+struct CastParts {
+    outlet: Option<Box<dyn CastOutlet>>,
+    art_dir: Option<PathBuf>,
+    cast: Option<cast::Hub>,
 }
 
 /// Cheap, cloneable handle to the playback thread.
 #[derive(Clone)]
 pub struct Player {
     requests: mpsc::Sender<Request>,
+    cast: std::sync::Arc<std::sync::Mutex<Option<cast::Hub>>>,
 }
 
 impl Player {
@@ -924,6 +1248,32 @@ impl Player {
     where
         F: FnOnce() -> Box<dyn Backend> + Send + 'static,
     {
+        Self::spawn_with(
+            make_backend,
+            state,
+            runtime,
+            persist_path,
+            restore,
+            CastParts::default(),
+        )
+    }
+
+    fn spawn_with<F>(
+        make_backend: F,
+        state: AppState,
+        runtime: tokio::runtime::Handle,
+        persist_path: Option<PathBuf>,
+        restore: Option<Restore>,
+        cast_parts: CastParts,
+    ) -> Self
+    where
+        F: FnOnce() -> Box<dyn Backend> + Send + 'static,
+    {
+        let CastParts {
+            outlet,
+            art_dir,
+            cast,
+        } = cast_parts;
         let (requests, receiver) = mpsc::channel();
         let seed = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -932,6 +1282,9 @@ impl Player {
             .name("finalboss-player".into())
             .spawn(move || {
                 let mut engine = Engine::new(make_backend(), seed);
+                if let Some(outlet) = outlet {
+                    engine.set_cast(outlet, art_dir);
+                }
                 if let Some(path) = &persist_path {
                     engine.load_settings(&path.with_file_name("settings.json"));
                 }
@@ -944,12 +1297,20 @@ impl Player {
                 loop {
                     match receiver.recv_timeout(TICK) {
                         Ok(Request::Cmd(cmd, reply)) => {
+                            let devices = engine.poll_cast();
+                            sync.publish_devices(devices);
                             let result = apply(&mut engine, cmd);
                             sync.publish(&engine, true);
                             let _ = reply.send(result);
                         }
+                        Ok(Request::ReplaceCast(outlet, reply)) => {
+                            engine.replace_cast_outlet(outlet);
+                            sync.publish(&engine, true);
+                            let _ = reply.send(());
+                        }
                         Err(mpsc::RecvTimeoutError::Timeout) => {
-                            engine.tick();
+                            let devices = engine.tick();
+                            sync.publish_devices(devices);
                             sync.publish(&engine, false);
                         }
                         Err(mpsc::RecvTimeoutError::Disconnected) => break,
@@ -961,23 +1322,111 @@ impl Player {
         if let Err(error) = spawned {
             tracing::error!(%error, "could not start playback thread");
         }
-        Self { requests }
+        Self {
+            requests,
+            cast: std::sync::Arc::new(std::sync::Mutex::new(cast)),
+        }
     }
 
-    /// Spawns the real audio engine.
+    /// Spawns the real audio engine and, when the runtime is available, Cast.
     pub fn spawn_audio(
         state: AppState,
         runtime: tokio::runtime::Handle,
         persist_path: Option<PathBuf>,
         restore: Option<Restore>,
+        art_dir: Option<PathBuf>,
     ) -> Self {
-        Self::spawn(
+        let cast = persist_path
+            .as_ref()
+            .and_then(|path| saved_cast_port(&path.with_file_name("settings.json")))
+            .and_then(cast::Hub::spawn);
+        let outlet = cast
+            .as_ref()
+            .map(|hub| Box::new(hub.outlet()) as Box<dyn CastOutlet>);
+        Self::spawn_with(
             || Box::new(RodioBackend::new()),
             state,
             runtime,
             persist_path,
             restore,
+            CastParts {
+                outlet,
+                art_dir,
+                cast,
+            },
         )
+    }
+
+    pub fn cast_watch(&self, active: bool) {
+        if let Ok(cast) = self.cast.lock() {
+            if let Some(cast) = cast.as_ref() {
+                cast.watch(active);
+            }
+        }
+    }
+
+    pub async fn report_cast_unavailable(&self) {
+        let missing = self
+            .cast
+            .lock()
+            .map(|cast| cast.is_none())
+            .unwrap_or(true);
+        if missing {
+            let _ = self.send_timed(Cmd::CastUnavailable).await;
+        }
+    }
+
+    pub fn cast_device(&self, id: &str) -> Option<CastDevice> {
+        self.cast.lock().ok()?.as_ref()?.device(id)
+    }
+
+    /// Saves the Cast port and rebinds the file server immediately.
+    pub async fn set_cast_port(&self, port: String) -> Result<(), PlayError> {
+        self.send_timed(Cmd::SetCastPort(port.clone())).await?;
+        let next = parse_cast_port(&port)?;
+        self.rebind_cast(next).await;
+        if next.is_some()
+            && self
+                .cast
+                .lock()
+                .map(|cast| cast.is_none())
+                .unwrap_or(true)
+        {
+            self.report_cast_unavailable().await;
+        }
+        Ok(())
+    }
+
+    async fn rebind_cast(&self, port: Option<u16>) {
+        let current = self.cast.lock().ok().and_then(|cast| {
+            cast.as_ref().map(|hub| hub.port())
+        });
+        if current == port {
+            return;
+        }
+        if let Ok(mut cast) = self.cast.lock() {
+            *cast = None;
+        }
+        let _ = self.replace_cast_outlet(None).await;
+        let hub = port.and_then(cast::Hub::spawn);
+        let outlet = hub
+            .as_ref()
+            .map(|hub| Box::new(hub.outlet()) as Box<dyn CastOutlet>);
+        if let Ok(mut cast) = self.cast.lock() {
+            *cast = hub;
+        }
+        let _ = self.replace_cast_outlet(outlet).await;
+    }
+
+    async fn replace_cast_outlet(&self, outlet: Option<Box<dyn CastOutlet>>) {
+        let (reply, response) = oneshot::channel();
+        if self
+            .requests
+            .send(Request::ReplaceCast(outlet, reply))
+            .is_ok()
+        {
+            let _ = response.await;
+        }
     }
 
     /// Like [`Player::send`], but gives up with `player_busy` when the playback
@@ -1006,6 +1455,13 @@ impl Player {
             .await
             .map_err(|_| PlayError::new("internal_error", "playback thread stopped"))?
     }
+}
+
+fn json_text(meta: &Value, key: &str) -> String {
+    meta.get(key)
+        .and_then(|value| value.as_str())
+        .unwrap_or("")
+        .to_string()
 }
 
 fn apply(engine: &mut Engine, cmd: Cmd) -> Result<(), PlayError> {
@@ -1044,7 +1500,17 @@ fn apply(engine: &mut Engine, cmd: Cmd) -> Result<(), PlayError> {
             engine.set_force_overwrite_tags(enabled);
             Ok(())
         }
+        Cmd::SetCastPort(port) => engine.set_cast_port(&port),
         Cmd::DropTrack { track_id } => engine.drop_track(track_id),
+        Cmd::CastTo(device) => engine.cast_to(device),
+        Cmd::CastHome => {
+            engine.cast_home();
+            Ok(())
+        }
+        Cmd::CastUnavailable => {
+            engine.note_cast_unavailable();
+            Ok(())
+        }
     }
 }
 
@@ -1089,6 +1555,22 @@ impl Mirror {
             self.runtime.block_on(self.state.apply_playback(view));
         }
         self.persist(engine, false);
+    }
+
+    fn publish_devices(&self, devices: Option<CastDevices>) {
+        let Some(devices) = devices else {
+            return;
+        };
+        let list = devices
+            .devices
+            .into_iter()
+            .map(|device| crate::protocol::CastDeviceInfo {
+                id: device.id,
+                name: device.name,
+            })
+            .collect();
+        self.runtime
+            .block_on(self.state.set_cast_devices(devices.looking, list));
     }
 
     /// Persists on track/play-state changes, then every few seconds.

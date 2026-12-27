@@ -33,7 +33,33 @@ Item {
     return ""
   }
 
-  function editingInput() { return pathInput }
+  function editingInput() {
+    if (portInput.activeFocus) return portInput
+    return pathInput
+  }
+
+  readonly property int savedCastPort: root.service ? Number(root.service.castPort) || 0 : 0
+  readonly property string firewallCommand: savedCastPort > 0
+    ? "sudo ufw allow in proto tcp from 192.168.0.0/16 to any port " + savedCastPort + " comment 'final-boss-cast'"
+    : ""
+
+  function syncCastPort() {
+    if (portInput.activeFocus) return
+    portInput.text = root.savedCastPort > 0 ? String(root.savedCastPort) : ""
+  }
+
+  function submitCastPort() {
+    if (!service) return
+    service.setCastPort(portInput.text.trim(), function(ok, result, error) {
+      root.report(ok, error, ok
+        ? (portInput.text.trim() === "" ? "Cast turned off" : "Cast port saved")
+        : "Request failed")
+      if (ok) root.syncCastPort()
+    })
+  }
+
+  onSavedCastPortChanged: syncCastPort()
+  Component.onCompleted: syncCastPort()
 
   function report(ok, error, success) {
     statusIsError = !ok
@@ -79,6 +105,66 @@ Item {
     font.pixelSize: 13
     font.bold: true
     text: "Same volume off"
+  }
+
+  // Checkbox label on top, quiet hint underneath, matching Playback.
+  component SettingCheck: Column {
+    id: check
+    property string label: ""
+    property string hint: ""
+    property bool checked: false
+    property bool enabled: true
+    signal toggled()
+
+    spacing: 4
+    opacity: enabled ? 1 : 0.4
+
+    Item {
+      width: box.width + labelText.implicitWidth + 8
+      height: 22
+
+      Rectangle {
+        id: box
+        width: 18
+        height: 18
+        anchors.verticalCenter: parent.verticalCenter
+        radius: 3
+        border.width: 1
+        border.color: Commons.Color.accent
+        color: check.checked ? Commons.Color.accent : "transparent"
+        Text {
+          anchors.centerIn: parent
+          visible: check.checked
+          text: "\u2713"
+          color: Commons.Color.background
+          font.pixelSize: 12
+        }
+      }
+      Text {
+        id: labelText
+        anchors.left: box.right
+        anchors.leftMargin: 8
+        anchors.verticalCenter: parent.verticalCenter
+        color: Ink.title(Commons.Color.foreground, Commons.Color.background)
+        font.pixelSize: 13
+        text: check.label
+      }
+      MouseArea {
+        anchors.fill: parent
+        enabled: check.enabled
+        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+        onClicked: check.toggled()
+      }
+    }
+
+    Text {
+      width: parent.width
+      leftPadding: 26
+      wrapMode: Text.Wrap
+      color: Ink.quiet(Commons.Color.foreground, Commons.Color.background)
+      font.pixelSize: 12
+      text: check.hint
+    }
   }
 
   Flickable {
@@ -178,6 +264,74 @@ Item {
       color: Ink.title(Commons.Color.foreground, Commons.Color.background)
       font.pixelSize: 14
       font.bold: true
+      text: "Cast"
+    }
+
+    Text {
+      width: Math.min(root.formWidth, parent.width)
+      wrapMode: Text.Wrap
+      color: Ink.quiet(Commons.Color.foreground, Commons.Color.background)
+      font.pixelSize: 12
+      text: "Cast stays off until you save a port. The speaker downloads the song from this computer on that port."
+    }
+
+    Row {
+      width: Math.min(root.formWidth, parent.width)
+      spacing: root.actionGap
+      Rectangle {
+        width: Math.max(0, parent.width - root.actionWidth - root.actionGap)
+        height: 34
+        radius: 6
+        color: Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.08)
+        border.width: portInput.activeFocus ? 1 : 0
+        border.color: Commons.Color.accent
+        TextInput {
+          id: portInput
+          anchors.fill: parent
+          anchors.leftMargin: 10
+          anchors.rightMargin: 10
+          verticalAlignment: TextInput.AlignVCenter
+          color: Ink.title(Commons.Color.foreground, Commons.Color.background)
+          font.pixelSize: 13
+          clip: true
+          selectByMouse: true
+          inputMethodHints: Qt.ImhDigitsOnly
+          onAccepted: root.submitCastPort()
+          onActiveFocusChanged: if (root.service) root.service.setTextEditing(activeFocus)
+          Text {
+            anchors.fill: parent
+            verticalAlignment: Text.AlignVCenter
+            color: Ink.quiet(Commons.Color.foreground, Commons.Color.background)
+            font.pixelSize: 13
+            visible: portInput.text === "" && !portInput.activeFocus
+            text: "1024–65535"
+          }
+        }
+      }
+      PillButton {
+        width: root.actionWidth
+        label: "Save"
+        enabled: !!(root.service && root.service.connected)
+        onClicked: root.submitCastPort()
+      }
+    }
+
+    TextInput {
+      visible: root.firewallCommand !== ""
+      width: Math.min(root.formWidth, parent.width)
+      height: visible ? implicitHeight : 0
+      readOnly: true
+      selectByMouse: true
+      wrapMode: TextInput.Wrap
+      color: Ink.meta(Commons.Color.foreground, Commons.Color.background)
+      font.pixelSize: 12
+      text: root.firewallCommand
+    }
+
+    Text {
+      color: Ink.title(Commons.Color.foreground, Commons.Color.background)
+      font.pixelSize: 14
+      font.bold: true
       text: "Music folders"
     }
 
@@ -249,121 +403,25 @@ Item {
       }
     }
 
-    Row {
-      id: metadataRow
+    SettingCheck {
       width: Math.min(root.formWidth, parent.width)
-      spacing: 12
-
-      Item {
-        id: metadataToggle
-        width: metaBox.width + metaLabel.implicitWidth + 8
-        height: 34
-        anchors.verticalCenter: parent.verticalCenter
-        opacity: enabled ? 1 : 0.4
-        property bool enabled: !!(root.service && root.service.connected)
-
-        Rectangle {
-          id: metaBox
-          width: 18
-          height: 18
-          anchors.verticalCenter: parent.verticalCenter
-          radius: 3
-          border.width: 1
-          border.color: Commons.Color.accent
-          color: root.service && root.service.updateMetadata ? Commons.Color.accent : "transparent"
-          Text {
-            anchors.centerIn: parent
-            visible: !!(root.service && root.service.updateMetadata)
-            text: "\u2713"
-            color: Commons.Color.background
-            font.pixelSize: 12
-          }
-        }
-        Text {
-          id: metaLabel
-          anchors.left: metaBox.right
-          anchors.leftMargin: 8
-          anchors.verticalCenter: parent.verticalCenter
-          color: Ink.title(Commons.Color.foreground, Commons.Color.background)
-          font.pixelSize: 13
-          text: "Update metadata while scanning"
-        }
-        MouseArea {
-          anchors.fill: parent
-          enabled: metadataToggle.enabled
-          cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-          onClicked: if (root.service)
-            root.service.setUpdateMetadata(!root.service.updateMetadata)
-        }
-      }
-
-      Text {
-        width: Math.max(0, metadataRow.width - metadataToggle.width - metadataRow.spacing)
-        anchors.verticalCenter: parent.verticalCenter
-        wrapMode: Text.Wrap
-        color: Ink.quiet(Commons.Color.foreground, Commons.Color.background)
-        font.pixelSize: 12
-        text: "Fill missing genre and album art from MusicBrainz, and write empty tags into your files."
-      }
+      label: "Update metadata while scanning"
+      hint: "Fill missing genre and album art from MusicBrainz, and write empty tags into your files."
+      checked: !!(root.service && root.service.updateMetadata)
+      enabled: !!(root.service && root.service.connected)
+      onToggled: if (root.service)
+        root.service.setUpdateMetadata(!root.service.updateMetadata)
     }
 
-    Row {
-      id: forceRow
+    SettingCheck {
       width: Math.min(root.formWidth, parent.width)
-      spacing: 12
       visible: !!(root.service && root.service.updateMetadata)
-
-      Item {
-        id: forceToggle
-        width: forceBox.width + forceLabel.implicitWidth + 8
-        height: 34
-        anchors.verticalCenter: parent.verticalCenter
-        opacity: enabled ? 1 : 0.4
-        property bool enabled: !!(root.service && root.service.connected && root.service.updateMetadata)
-
-        Rectangle {
-          id: forceBox
-          width: 18
-          height: 18
-          anchors.verticalCenter: parent.verticalCenter
-          radius: 3
-          border.width: 1
-          border.color: Commons.Color.accent
-          color: root.service && root.service.forceOverwriteTags ? Commons.Color.accent : "transparent"
-          Text {
-            anchors.centerIn: parent
-            visible: !!(root.service && root.service.forceOverwriteTags)
-            text: "\u2713"
-            color: Commons.Color.background
-            font.pixelSize: 12
-          }
-        }
-        Text {
-          id: forceLabel
-          anchors.left: forceBox.right
-          anchors.leftMargin: 8
-          anchors.verticalCenter: parent.verticalCenter
-          color: Ink.title(Commons.Color.foreground, Commons.Color.background)
-          font.pixelSize: 13
-          text: "Force overwrite tags"
-        }
-        MouseArea {
-          anchors.fill: parent
-          enabled: forceToggle.enabled
-          cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-          onClicked: if (root.service)
-            root.service.setForceOverwriteTags(!root.service.forceOverwriteTags)
-        }
-      }
-
-      Text {
-        width: Math.max(0, forceRow.width - forceToggle.width - forceRow.spacing)
-        anchors.verticalCenter: parent.verticalCenter
-        wrapMode: Text.Wrap
-        color: Ink.quiet(Commons.Color.foreground, Commons.Color.background)
-        font.pixelSize: 12
-        text: "Replace existing genre and cover tags on disk with MusicBrainz results."
-      }
+      label: "Force overwrite tags"
+      hint: "Replace existing genre and cover tags on disk with MusicBrainz results."
+      checked: !!(root.service && root.service.forceOverwriteTags)
+      enabled: !!(root.service && root.service.connected && root.service.updateMetadata)
+      onToggled: if (root.service)
+        root.service.setForceOverwriteTags(!root.service.forceOverwriteTags)
     }
 
     Row {

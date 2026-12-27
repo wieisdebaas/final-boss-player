@@ -22,6 +22,7 @@ use crate::protocol::PlayerState;
 use crate::state::AppState;
 
 pub const BUS_NAME: &str = "org.mpris.MediaPlayer2.finalboss";
+pub const IDENTITY: &str = "Final Boss Player";
 const OBJECT_PATH: &str = "/org/mpris/MediaPlayer2";
 const NO_TRACK: &str = "/org/mpris/MediaPlayer2/TrackList/NoTrack";
 
@@ -169,7 +170,7 @@ impl Root {
     }
     #[zbus(property)]
     fn identity(&self) -> &str {
-        "Final Boss"
+        IDENTITY
     }
     #[zbus(property)]
     fn supported_uri_schemes(&self) -> Vec<String> {
@@ -380,6 +381,11 @@ mod tests {
             "album_id": 3
         }));
         state
+    }
+
+    #[test]
+    fn identity_is_the_player_display_name() {
+        assert_eq!(IDENTITY, "Final Boss Player");
     }
 
     #[test]

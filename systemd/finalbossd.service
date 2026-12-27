@@ -9,6 +9,7 @@ ExecStart=@BINARY@
 Restart=on-failure
 RestartSec=2
 Environment=RUST_LOG=finalbossd=info
+Environment="PIPEWIRE_ALSA={ application.name=\"Final Boss Player\" node.description=\"Final Boss Player\" media.name=\"Final Boss Player\" }"
 
 [Install]
 WantedBy=default.target

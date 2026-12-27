@@ -101,6 +101,25 @@ pub enum Command {
     RevealTrack {
         track_id: i64,
     },
+    /// The device list is open (`active`) or has been closed.
+    CastWatch {
+        active: bool,
+    },
+    /// `device_id` empty chooses this computer.
+    CastTo {
+        device_id: String,
+    },
+    /// Empty `port` clears the saved Cast port and turns Cast off.
+    SetCastPort {
+        port: String,
+    },
+}
+
+/// A Cast device the listener can choose.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CastDeviceInfo {
+    pub id: String,
+    pub name: String,
 }
 
 fn default_query_limit() -> u32 {
@@ -155,6 +174,24 @@ pub struct PlayerState {
     /// Progress of that lookup: `{looking, looked, total}`.
     #[serde(default)]
     pub metadata: Option<Value>,
+    /// `off`, `connecting`, or `active`.
+    #[serde(default = "default_cast_status")]
+    pub cast_status: String,
+    #[serde(default)]
+    pub cast_device_id: String,
+    #[serde(default)]
+    pub cast_device_name: String,
+    #[serde(default)]
+    pub cast_devices: Vec<CastDeviceInfo>,
+    #[serde(default)]
+    pub cast_looking: bool,
+    /// Saved Cast file-server port. Missing means Cast stays off.
+    #[serde(default)]
+    pub cast_port: Option<u16>,
+}
+
+fn default_cast_status() -> String {
+    "off".into()
 }
 
 fn default_scope() -> String {
