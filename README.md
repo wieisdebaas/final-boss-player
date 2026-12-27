@@ -49,10 +49,10 @@ Albums in the same tiles view, with artwork and a play button on each cover.
   <img src="images/screenshot-albums-tiles.jpg" alt="Final Boss Player albums page in tiles view" width="720" />
 </p>
 
-Settings, where a music folder is added, removed, or rescanned.
+Settings, where a music folder is added, removed, or rescanned, and where the Cast port is saved.
 
 <p align="center">
-  <img src="images/settings.jpg" alt="Final Boss Player settings with a music folder, Add folder, Remove, and Rescan" width="720" />
+  <img src="images/settings.jpg" alt="Final Boss Player settings with Same volume, a Cast port, a music folder, Add folder, Remove, and Rescan" width="720" />
 </p>
 
 The bar mini-player, opened from the shell bar while a track is playing.
@@ -116,7 +116,7 @@ delete them yourself.
 
 - Stream FLAC / MP3 / M4A / AAC / WAV / OGG from mounted NAS or local folders
 - SQLite library index (artists, albums, tracks, search)
-- Full panel: Home, Search, Library, Artists, Albums, Settings
+- Full panel: Home, Search, Library, Artists, Albums, Genres, Settings
 - Persistent bottom player + bar mini-player
 - Shuffle, seek, volume, mute, MPRIS media keys
 - Cast to a Google Cast speaker or screen on the local network
@@ -127,16 +127,30 @@ See the [user manual](docs/MANUAL.md) for shortcuts and troubleshooting.
 
 ## Cast
 
-Cast stays off until you save a port in Settings. After that, the Cast button
-sits after the volume control on the player bar and on the bar mini-player.
-Clearing the port hides the button. `Ctrl+R` opens the Cast menu, and `Ctrl+R`
-again closes it. Up and Down choose a device, and Enter selects it. The speaker fetches the current file from
-this computer on the saved port.
+Cast stays off until you save a port in Settings. The port is a whole number
+from 1024 to 65535. After that, the Cast button sits after the volume control
+on the player bar and on the bar mini-player. Clearing the port hides the
+button. Saving a new port, or clearing it, ends a session that is already
+playing on a Cast device.
+
+Play a song first. The Cast button and `Ctrl+R` wait until a track is loaded.
+`Ctrl+R` opens the Cast menu, and `Ctrl+R` again closes it. Up and Down choose
+a row, and Enter selects it. **This computer** is always the first row; choosing
+it ends the session and plays here again.
+
+The Cast device and this computer need to be on the same local network. The
+device downloads the current file from this computer on the saved port. The
+original file is sent as-is. A device that cannot play that file returns
+playback here and shows an error.
+
+During a session this computer stays quiet. Play, pause, next, previous, seek,
+and the volume slider control the Cast device. **Same volume** levels songs on
+this computer; the Cast device gets the original file.
 
 Omarchy's firewall drops that download by default. Cast still connects, and the
 volume slider still works, but the song does not play. Copy the command shown
 under the Cast port in Settings and run it in an admin terminal. The player does
-not change the firewall.
+not change the firewall. That command allows downloads from `192.168.0.0/16`.
 
 If the saved port is already taken, Cast stays off and this computer keeps
 playing. The player then says the Cast port is unavailable.
@@ -180,7 +194,8 @@ Design and implementation notes live under `docs/superpowers/` for contributors.
 ## Discoverability
 
 **Omarchy shell search aliases** (bar / plugin picker): `music`, `player`,
-`finalboss`, `final boss`, `nas`, `audio`, `library`, `mpris`, `flac`, `local-music`.
+`finalboss`, `final boss`, `nas`, `audio`, `library`, `mpris`, `flac`, `local-music`,
+`cast`.
 
 **Marketplace tags** (see [docs/MARKETPLACE.md](docs/MARKETPLACE.md)):
 
@@ -188,15 +203,16 @@ Design and implementation notes live under `docs/superpowers/` for contributors.
 - Tags: `media`, `quickshell`, `bar`
 
 **Suggested GitHub topics:** `omarchy`, `quickshell`, `music-player`, `nas`,
-`hyprland`, `qml`, `rust`, `linux`, `mpris`, `flac`.
+`hyprland`, `qml`, `rust`, `linux`, `mpris`, `flac`, `cast`.
 
 ## Privacy
 
-No accounts and no cloud library. Music stays on your mounts. Online genre and
-cover lookup runs only when **Update metadata while scanning** is checked in
-Settings. That updates the local index and artwork cache, and writes empty
-genre/cover tags into your audio files (or overwrites them when **Force
-overwrite tags** is also on).
+No accounts and no cloud library. Music stays on your mounts. During a Cast
+session the current song and its cover are served on the local network on the
+saved Cast port. Online genre and cover lookup runs only when **Update metadata
+while scanning** is checked in Settings. That updates the local index and
+artwork cache, and writes empty genre/cover tags into your audio files (or
+overwrites them when **Force overwrite tags** is also on).
 
 ## License
 

@@ -75,7 +75,8 @@ These are **not** marketplace tags; they drive Omarchy’s plugin / bar search:
   "library",
   "mpris",
   "flac",
-  "local-music"
+  "local-music",
+  "cast"
 ]
 ```
 
@@ -84,7 +85,7 @@ Keep `barWidget.category` as `"Media"`.
 ## Suggested GitHub repository topics
 
 ```
-omarchy quickshell music-player nas hyprland qml rust linux mpris flac
+omarchy quickshell music-player nas hyprland qml rust linux mpris flac cast
 ```
 
 Set with:
@@ -92,5 +93,6 @@ Set with:
 ```sh
 gh repo edit wieisdebaas/final-boss-player --add-topic omarchy --add-topic quickshell \
   --add-topic music-player --add-topic nas --add-topic hyprland --add-topic qml \
-  --add-topic rust --add-topic linux --add-topic mpris --add-topic flac
+  --add-topic rust --add-topic linux --add-topic mpris --add-topic flac \
+  --add-topic cast
 ```
